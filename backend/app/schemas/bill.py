@@ -68,3 +68,4 @@ class BillResponse(BillBase):
         from_attributes = True
 
 
+

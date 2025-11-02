@@ -45,3 +45,4 @@ class ChartOfAccountResponse(ChartOfAccountBase):
         from_attributes = True
 
 
+

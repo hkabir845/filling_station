@@ -13,6 +13,9 @@ from app.models import *
 
 def create_tables():
     """Create all database tables"""
+    print("Dropping existing tables...")
+    Base.metadata.drop_all(bind=engine)
+    print("[OK] Tables dropped")
     print("Creating database tables...")
     Base.metadata.create_all(bind=engine)
     print("[OK] Tables created")
@@ -67,6 +70,13 @@ def init_users(db: Session, company_id: int):
             "email": "cashier1@mainfs.com",
             "full_name": "Mary Cashier",
             "role": UserRole.CASHIER
+        },
+        {
+            "username": "cashier2",
+            "hashed_password": get_password_hash("cash123"),
+            "email": "cashier2@mainfs.com",
+            "full_name": "James Rodriguez",
+            "role": UserRole.CASHIER
         }
     ]
     
@@ -78,7 +88,7 @@ def init_users(db: Session, company_id: int):
         users.append(user)
     
     db.flush()
-    print(f"[OK] Created {len(users)} users (admin, accountant, cashier1)")
+    print(f"[OK] Created {len(users)} users (admin, accountant, cashier1, cashier2)")
     return users
 
 def init_chart_of_accounts(db: Session, company_id: int):
@@ -320,9 +330,10 @@ def init_customers_vendors(db: Session, company_id: int):
     
     # Customers
     customers_data = [
-        {"name": "ABC Transport Co.", "email": "abc@transport.com", "phone": "+1-555-1001", "type": "BUSINESS"},
-        {"name": "Walk-in Customer", "email": None, "phone": None, "type": "INDIVIDUAL"},
-        {"name": "XYZ Logistics", "email": "xyz@logistics.com", "phone": "+1-555-1002", "type": "BUSINESS"},
+        {"name": "ABC Transport Co.", "email": "abc@transport.com", "phone": "+1-555-1001", "type": "BUSINESS", "address": "456 Industrial Ave"},
+        {"name": "Walk-in Customer", "email": None, "phone": None, "type": "INDIVIDUAL", "address": None},
+        {"name": "XYZ Logistics", "email": "xyz@logistics.com", "phone": "+1-555-1002", "type": "BUSINESS", "address": "789 Commerce St"},
+        {"name": "John Smith", "email": "john.smith@email.com", "phone": "+1-555-1003", "type": "INDIVIDUAL", "address": "321 Main Street"},
     ]
     
     customers = []
@@ -332,6 +343,7 @@ def init_customers_vendors(db: Session, company_id: int):
             display_name=cust_data["name"],
             email=cust_data["email"],
             phone=cust_data["phone"],
+            billing_address_line1=cust_data.get("address"),
             opening_balance=Decimal("0.00"),
             opening_balance_date=date.today(),
             current_balance=Decimal("0.00"),
@@ -347,6 +359,8 @@ def init_customers_vendors(db: Session, company_id: int):
     vendors_data = [
         {"name": "Main Fuel Supplier Ltd", "email": "sales@fuelsupplier.com", "phone": "+1-555-2001"},
         {"name": "Equipment Maintenance Co.", "email": "service@equipment.com", "phone": "+1-555-2002"},
+        {"name": "Parts & Supplies Inc", "email": "orders@partsupplies.com", "phone": "+1-555-2003"},
+        {"name": "Office Depot", "email": "business@officedepot.com", "phone": "+1-555-2004"},
     ]
     
     vendors = []
@@ -374,21 +388,94 @@ def init_bank_accounts(db: Session, company_id: int):
     """Initialize bank accounts"""
     print("\nInitializing bank accounts...")
     
-    bank_account = BankAccount(
-        account_name="Main Operating Account",
-        account_number="1234567890",
-        bank_name="National Bank",
-        account_type="CHECKING",
-        opening_balance=Decimal("50000.00"),
-        opening_balance_date=date.today(),
-        current_balance=Decimal("50000.00"),
-        company_id=company_id
-    )
-    db.add(bank_account)
-    db.flush()
-    print("[OK] Created bank account")
+    bank_accounts_data = [
+        {"name": "Main Operating Account", "number": "1234567890", "bank": "National Bank", "type": "CHECKING", "balance": Decimal("50000.00")},
+        {"name": "Savings Account", "number": "0987654321", "bank": "National Bank", "type": "SAVINGS", "balance": Decimal("100000.00")},
+        {"name": "Business Credit Card", "number": "4532-****-****-1234", "bank": "Global Bank", "type": "CREDIT_CARD", "balance": Decimal("-5000.00")},
+    ]
     
-    return bank_account
+    bank_accounts = []
+    for acc_data in bank_accounts_data:
+        bank_account = BankAccount(
+            account_name=acc_data["name"],
+            account_number=acc_data["number"],
+            bank_name=acc_data["bank"],
+            account_type=acc_data["type"],
+            opening_balance=acc_data["balance"],
+            opening_balance_date=date.today(),
+            current_balance=acc_data["balance"],
+            company_id=company_id
+        )
+        db.add(bank_account)
+        bank_accounts.append(bank_account)
+    
+    db.flush()
+    print(f"[OK] Created {len(bank_accounts)} bank accounts")
+    
+    return bank_accounts
+
+def init_employees(db: Session, company_id: int):
+    """Initialize employees"""
+    print("\nInitializing employees...")
+    
+    employees_data = [
+        {"first": "Robert", "last": "Johnson", "display": "Robert Johnson", "email": "robert.j@mainfs.com", "phone": "+1-555-3001", "job_title": "Station Manager", "dept": "Operations", "salary": Decimal("4500.00")},
+        {"first": "Sarah", "last": "Williams", "display": "Sarah Williams", "email": "sarah.w@mainfs.com", "phone": "+1-555-3002", "job_title": "Shift Supervisor", "dept": "Operations", "salary": Decimal("3500.00")},
+        {"first": "Michael", "last": "Brown", "display": "Michael Brown", "email": "michael.b@mainfs.com", "phone": "+1-555-3003", "job_title": "Cashier", "dept": "Sales", "salary": Decimal("2500.00")},
+        {"first": "Lisa", "last": "Davis", "display": "Lisa Davis", "email": "lisa.d@mainfs.com", "phone": "+1-555-3004", "job_title": "Accountant", "dept": "Finance", "salary": Decimal("4000.00")},
+    ]
+    
+    employees = []
+    for idx, emp_data in enumerate(employees_data):
+        employee = Employee(
+            employee_number=f"EMP-{idx+1:04d}",
+            first_name=emp_data["first"],
+            last_name=emp_data["last"],
+            display_name=emp_data["display"],
+            email=emp_data["email"],
+            phone=emp_data["phone"],
+            job_title=emp_data["job_title"],
+            department=emp_data["dept"],
+            hire_date=date.today() - timedelta(days=365*(idx+1)),  # Hired 1-4 years ago
+            salary=emp_data["salary"],
+            is_active=True,
+            company_id=company_id
+        )
+        db.add(employee)
+        employees.append(employee)
+    
+    db.flush()
+    print(f"[OK] Created {len(employees)} employees")
+    
+    return employees
+
+def init_tax_codes(db: Session, company_id: int):
+    """Initialize tax codes"""
+    print("\nInitializing tax codes...")
+    
+    tax_codes_data = [
+        {"code": "ST", "name": "Sales Tax", "type": "SALES", "desc": "Standard sales tax"},
+        {"code": "VAT", "name": "VAT", "type": "SALES", "desc": "Value Added Tax"},
+        {"code": "SVCT", "name": "Service Tax", "type": "SERVICE", "desc": "Tax on services"},
+    ]
+    
+    tax_codes = []
+    for tax_data in tax_codes_data:
+        tax_code = TaxCode(
+            code=tax_data["code"],
+            name=tax_data["name"],
+            tax_type=tax_data["type"],
+            description=tax_data["desc"],
+            is_active=True,
+            company_id=company_id
+        )
+        db.add(tax_code)
+        tax_codes.append(tax_code)
+    
+    db.flush()
+    print(f"[OK] Created {len(tax_codes)} tax codes")
+    
+    return tax_codes
 
 def main():
     """Main initialization function"""
@@ -411,7 +498,9 @@ def main():
         station, tanks, island, dispensers, meters, nozzles = init_station_infrastructure(db, company.id, products)
         templates = init_shift_templates(db)
         customers, vendors = init_customers_vendors(db, company.id)
-        bank_account = init_bank_accounts(db, company.id)
+        bank_accounts = init_bank_accounts(db, company.id)
+        employees = init_employees(db, company.id)
+        tax_codes = init_tax_codes(db, company.id)
         
         # Commit all changes
         db.commit()
@@ -434,12 +523,15 @@ def main():
         print(f"  Shift Templates: {len(templates)}")
         print(f"  Customers: {len(customers)}")
         print(f"  Vendors: {len(vendors)}")
-        print(f"  Bank Accounts: 1")
+        print(f"  Bank Accounts: {len(bank_accounts)}")
+        print(f"  Employees: {len(employees)}")
+        print(f"  Tax Codes: {len(tax_codes)}")
         
         print("\nLOGIN CREDENTIALS:")
         print("  Admin:      username: admin      password: admin123")
         print("  Accountant: username: accountant password: acc123")
-        print("  Cashier:    username: cashier1   password: cash123")
+        print("  Cashier 1:  username: cashier1   password: cash123")
+        print("  Cashier 2:  username: cashier2   password: cash123")
         
         print("\nNEXT STEPS:")
         print("  1. Start backend: python -m uvicorn app.main:app --reload")

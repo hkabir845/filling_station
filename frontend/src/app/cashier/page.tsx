@@ -11,47 +11,60 @@ interface NozzleWithHierarchy {
   id: number
   nozzle_number: string
   nozzle_name: string
-  is_operational: string
+  is_operational: boolean
   color_code: string | null
   
   // Meter info
   meter_id: number
   meter_number: string
+  meter_name: string | null
   current_reading: number
   
   // Dispenser info
-  dispenser_id: number
-  dispenser_number: string
-  dispenser_model: string | null
+  dispenser_id: number | null
+  dispenser_number: string | null
+  dispenser_name: string | null
   
   // Island info
-  island_id: number
-  island_number: string
-  island_name: string
+  island_id: number | null
+  island_number: string | null
+  island_name: string | null
   
   // Station info
-  station_id: number
-  station_number: string
-  station_name: string
+  station_id: number | null
+  station_number: string | null
+  station_name: string | null
   
   // Tank & Product info
   tank_id: number
-  tank_number: string
-  tank_name: string
+  tank_number: string | null
+  tank_name: string | null
   current_stock: number
-  capacity: number
+  tank_capacity: number
   
   // Product info
-  product_id: number
-  product_name: string
-  product_code: string
-  unit_price: number
+  product_id: number | null
+  product_name: string | null
+  product_price: number
+  product_unit: string
 }
 
 interface Customer {
   id: number
   customer_number: string
   display_name: string
+  email?: string
+  phone?: string
+  address?: string
+}
+
+interface Company {
+  company_name: string
+  address_line1: string
+  city: string
+  state: string
+  phone: string
+  email: string
 }
 
 export default function CashierPOSPage() {
@@ -60,6 +73,7 @@ export default function CashierPOSPage() {
   
   const [nozzles, setNozzles] = useState<NozzleWithHierarchy[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
+  const [company, setCompany] = useState<Company | null>(null)
   const [loading, setLoading] = useState(true)
   
   // Selected sale details
@@ -86,8 +100,8 @@ export default function CashierPOSPage() {
     try {
       const token = localStorage.getItem('access_token')
       
-      // Fetch nozzles with full hierarchy
-      const nozzlesResponse = await fetch('http://localhost:8000/api/nozzles/', {
+      // Fetch nozzles with full hierarchy (using /details endpoint)
+      const nozzlesResponse = await fetch('http://localhost:8000/api/nozzles/details', {
         headers: { Authorization: `Bearer ${token}` }
       })
       
@@ -96,15 +110,23 @@ export default function CashierPOSPage() {
         headers: { Authorization: `Bearer ${token}` }
       })
       
+      // Fetch company info
+      const companyResponse = await fetch('http://localhost:8000/api/company', {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      
       if (nozzlesResponse.ok) {
         const nozzlesData = await nozzlesResponse.json()
-        // TODO: Backend should return full hierarchy data
-        // For now, we'll use the nozzle data as-is
-        setNozzles(nozzlesData.filter((n: any) => n.is_operational === 'Y'))
+        // Filter only operational nozzles
+        setNozzles(nozzlesData.filter((n: any) => n.is_operational === true))
       }
       
       if (customersResponse.ok) {
         setCustomers(await customersResponse.json())
+      }
+      
+      if (companyResponse.ok) {
+        setCompany(await companyResponse.json())
       }
       
     } catch (error) {
@@ -129,7 +151,7 @@ export default function CashierPOSPage() {
     
     if (selectedNozzle) {
       // Calculate amount
-      const calculatedAmount = qty * selectedNozzle.unit_price
+      const calculatedAmount = qty * selectedNozzle.product_price
       setAmount(calculatedAmount.toFixed(2))
       
       // Update live preview
@@ -142,9 +164,9 @@ export default function CashierPOSPage() {
     setAmount(value)
     const amt = parseFloat(value) || 0
     
-    if (selectedNozzle && selectedNozzle.unit_price > 0) {
+    if (selectedNozzle && selectedNozzle.product_price > 0) {
       // Calculate quantity
-      const calculatedQty = amt / selectedNozzle.unit_price
+      const calculatedQty = amt / selectedNozzle.product_price
       setQuantity(calculatedQty.toFixed(2))
       
       // Update live preview
@@ -239,7 +261,7 @@ export default function CashierPOSPage() {
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {nozzles.map((nozzle) => {
-                      const fillPercentage = getFillPercentage(nozzle.current_stock || 0, nozzle.capacity || 1)
+                      const fillPercentage = getFillPercentage(nozzle.current_stock || 0, nozzle.tank_capacity || 1)
                       const fillColor = getFillColor(fillPercentage)
                       const isSelected = selectedNozzle?.id === nozzle.id
                       
@@ -263,7 +285,7 @@ export default function CashierPOSPage() {
                               <span className="font-bold text-lg">{nozzle.nozzle_number}</span>
                             </div>
                             <span className="text-xs font-semibold px-2 py-1 bg-green-100 text-green-800 rounded">
-                              ${nozzle.unit_price}/L
+                              ${nozzle.product_price}/L
                             </span>
                           </div>
 
@@ -313,7 +335,7 @@ export default function CashierPOSPage() {
                             
                             <div className="flex justify-between text-xs">
                               <span className="text-gray-600">Stock: {Number(nozzle.current_stock || 0).toFixed(0)} L</span>
-                              <span className="text-gray-500">Capacity: {Number(nozzle.capacity || 0).toFixed(0)} L</span>
+                              <span className="text-gray-500">Capacity: {Number(nozzle.tank_capacity || 0).toFixed(0)} L</span>
                             </div>
                           </div>
                         </button>
@@ -325,9 +347,9 @@ export default function CashierPOSPage() {
             </div>
 
             {/* Right: Sale Entry & Invoice Preview */}
-            <div className="xl:col-span-1">
+            <div className="xl:col-span-1 space-y-6">
               {/* Sale Entry Form */}
-              <div className="bg-white rounded-lg shadow p-6 mb-6">
+              <div className="bg-white rounded-lg shadow p-6">
                 <h2 className="text-xl font-bold mb-4">Enter Sale</h2>
                 
                 {!selectedNozzle ? (
@@ -340,7 +362,7 @@ export default function CashierPOSPage() {
                     {/* Selected Nozzle Info */}
                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                       <p className="text-sm font-semibold text-blue-900">{selectedNozzle.nozzle_number}</p>
-                      <p className="text-xs text-blue-700">{selectedNozzle.product_name} - ${selectedNozzle.unit_price}/L</p>
+                      <p className="text-xs text-blue-700">{selectedNozzle.product_name} - ${selectedNozzle.product_price}/L</p>
                     </div>
 
                     {/* Quantity Input */}
@@ -474,6 +496,112 @@ export default function CashierPOSPage() {
                   </div>
                 )}
               </div>
+
+              {/* Invoice Preview */}
+              {selectedNozzle && quantity && parseFloat(quantity) > 0 && (
+                <div className="bg-white rounded-lg shadow overflow-hidden">
+                  <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4">
+                    <h2 className="text-lg font-bold text-white">Invoice Preview</h2>
+                  </div>
+                  
+                  <div className="p-6">
+                    {/* Company Header */}
+                    {company && (
+                      <div className="border-b pb-4 mb-4">
+                        <h3 className="text-xl font-bold text-gray-900">{company.company_name}</h3>
+                        <p className="text-sm text-gray-600 mt-1">{company.address_line1}</p>
+                        <p className="text-sm text-gray-600">{company.city}, {company.state}</p>
+                        <div className="flex gap-4 mt-2 text-xs text-gray-600">
+                          <span>📞 {company.phone}</span>
+                          <span>✉️ {company.email}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Invoice Info */}
+                    <div className="grid grid-cols-2 gap-4 mb-4 text-sm">
+                      <div>
+                        <p className="text-gray-600">Date:</p>
+                        <p className="font-semibold">{new Date().toLocaleDateString()}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">Time:</p>
+                        <p className="font-semibold">{new Date().toLocaleTimeString()}</p>
+                      </div>
+                    </div>
+
+                    {/* Customer Info */}
+                    <div className="border-t border-b py-3 mb-4">
+                      <p className="text-xs text-gray-600 mb-1">Customer:</p>
+                      {customerId ? (
+                        <>
+                          <p className="font-semibold text-sm">
+                            {customers.find(c => c.id === customerId)?.display_name}
+                          </p>
+                          <p className="text-xs text-gray-600">
+                            {customers.find(c => c.id === customerId)?.customer_number}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="font-semibold text-sm">Walk-in Customer</p>
+                      )}
+                    </div>
+
+                    {/* Line Items */}
+                    <div className="mb-4">
+                      <table className="w-full text-sm">
+                        <thead className="border-b">
+                          <tr className="text-left">
+                            <th className="pb-2 text-gray-600 font-medium">Item</th>
+                            <th className="pb-2 text-gray-600 font-medium text-right">Qty</th>
+                            <th className="pb-2 text-gray-600 font-medium text-right">Price</th>
+                            <th className="pb-2 text-gray-600 font-medium text-right">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr className="border-b">
+                            <td className="py-3">
+                              <p className="font-semibold text-gray-900">{selectedNozzle.product_name}</p>
+                              <p className="text-xs text-gray-600">
+                                Nozzle: {selectedNozzle.nozzle_number}
+                              </p>
+                            </td>
+                            <td className="py-3 text-right">{parseFloat(quantity).toFixed(2)} L</td>
+                            <td className="py-3 text-right">${selectedNozzle.product_price.toFixed(2)}</td>
+                            <td className="py-3 text-right font-semibold">${amount}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Totals */}
+                    <div className="space-y-2 pt-3 border-t">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">Subtotal:</span>
+                        <span className="font-semibold">${amount}</span>
+                      </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">Tax (0%):</span>
+                        <span className="font-semibold">$0.00</span>
+                      </div>
+                      <div className="flex justify-between text-lg font-bold pt-2 border-t">
+                        <span>Total:</span>
+                        <span className="text-green-600">${amount}</span>
+                      </div>
+                    </div>
+
+                    {/* Payment Method Badge */}
+                    <div className="mt-4 pt-4 border-t">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">Payment Method:</span>
+                        <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
+                          {paymentMethod}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

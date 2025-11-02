@@ -423,3 +423,4 @@ Start by exploring the dashboard and creating your first sale in the cashier POS
 
 
 
+

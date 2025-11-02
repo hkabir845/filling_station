@@ -64,3 +64,4 @@ def delete_account(account_id: int, db: Session = Depends(get_db)):
     return {"message": "Account deleted"}
 
 
+

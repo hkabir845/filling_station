@@ -56,3 +56,4 @@ def delete_company(company_id: int, db: Session = Depends(get_db)):
     return {"message": "Company deleted"}
 
 
+

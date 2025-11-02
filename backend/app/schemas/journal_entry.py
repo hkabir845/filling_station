@@ -68,3 +68,4 @@ class JournalEntryResponse(JournalEntryBase):
         from_attributes = True
 
 
+

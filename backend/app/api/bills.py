@@ -70,3 +70,4 @@ def delete_bill(bill_id: int, db: Session = Depends(get_db)):
     return {"message": "Bill deleted"}
 
 
+

@@ -50,3 +50,4 @@ class TankDipWithDetails(TankDipResponse):
     shift_name: Optional[str] = None
 
 
+

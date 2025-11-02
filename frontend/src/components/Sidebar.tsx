@@ -53,10 +53,21 @@ export default function Sidebar() {
     { href: '/customers', icon: Users, label: 'Customers', section: 'sales' },
     { href: '/vendors', icon: Users, label: 'Vendors', section: 'sales' },
     { href: '/invoices', icon: FileText, label: 'Invoices', section: 'sales' },
+    { href: '/bills', icon: Receipt, label: 'Bills', section: 'sales' },
+    { href: '/payments', icon: DollarSign, label: 'Payments', section: 'sales' },
     
     // Inventory & Products
     { href: '/items', icon: Package, label: 'Products', section: 'inventory' },
     { href: '/inventory', icon: Package, label: 'Inventory', section: 'inventory' },
+    
+    // HR & Payroll
+    { href: '/employees', icon: Users, label: 'Employees', section: 'hr' },
+    { href: '/payroll', icon: DollarSign, label: 'Payroll', section: 'hr' },
+    
+    // Management
+    { href: '/company', icon: Building2, label: 'Company', section: 'management' },
+    { href: '/users', icon: Users, label: 'Users', section: 'management' },
+    { href: '/tax', icon: Receipt, label: 'Tax', section: 'management' },
     
     // Reports
     { href: '/reports', icon: BarChart3, label: 'Reports', section: 'reports' },
@@ -69,6 +80,8 @@ export default function Sidebar() {
     { id: 'accounting', label: 'Accounting' },
     { id: 'sales', label: 'Sales' },
     { id: 'inventory', label: 'Inventory' },
+    { id: 'hr', label: 'HR & Payroll' },
+    { id: 'management', label: 'Management' },
     { id: 'reports', label: 'Reports' },
   ]
 

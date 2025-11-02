@@ -83,11 +83,21 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = 
     access_token = create_access_token(data={"sub": user.username, "role": user.role.value})
     refresh_token = create_refresh_token(data={"sub": user.username})
     
+    # Convert user model to response schema
+    user_response = UserResponse(
+        id=user.id,
+        username=user.username,
+        email=user.email,
+        full_name=user.full_name,
+        role=user.role,
+        company_id=user.company_id
+    )
+    
     return {
         "access_token": access_token,
         "refresh_token": refresh_token,
         "token_type": "bearer",
-        "user": user
+        "user": user_response
     }
 
 
@@ -138,6 +148,7 @@ async def logout(current_user: User = Depends(get_current_active_user)):
     Logout (client-side should delete tokens)
     """
     return {"message": "Successfully logged out"}
+
 
 
 

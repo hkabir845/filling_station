@@ -74,3 +74,4 @@ def delete_journal_entry(entry_id: int, db: Session = Depends(get_db)):
     return {"message": "Journal entry deleted"}
 
 
+
