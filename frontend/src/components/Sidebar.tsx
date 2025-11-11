@@ -1,5 +1,6 @@
 'use client'
 
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -22,11 +23,30 @@ import {
   LogOut,
   BookOpen,
   CreditCard,
-  Receipt
+  Receipt,
+  Crown
 } from 'lucide-react'
 
 export default function Sidebar() {
   const pathname = usePathname()
+  const [userRole, setUserRole] = useState<string | null>(null)
+  
+  // Get user role from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const userStr = localStorage.getItem('user')
+      if (userStr && userStr !== 'undefined' && userStr !== 'null') {
+        try {
+          const parsedUser = JSON.parse(userStr)
+          if (parsedUser && typeof parsedUser === 'object') {
+            setUserRole(parsedUser.role?.toLowerCase() || null)
+          }
+        } catch (error) {
+          console.error('Error parsing user data:', error)
+        }
+      }
+    }
+  }, [])
 
   const menuItems = [
     { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard', section: 'main' },
@@ -48,6 +68,7 @@ export default function Sidebar() {
     { href: '/chart-of-accounts', icon: BookOpen, label: 'Chart of Accounts', section: 'accounting' },
     { href: '/bank-accounts', icon: CreditCard, label: 'Bank Accounts', section: 'accounting' },
     { href: '/journal-entries', icon: Receipt, label: 'Journal Entries', section: 'accounting' },
+    { href: '/fund-transfers', icon: TrendingUp, label: 'Fund Transfer', section: 'accounting' },
     
     // Customers & Sales
     { href: '/customers', icon: Users, label: 'Customers', section: 'sales' },
@@ -66,6 +87,7 @@ export default function Sidebar() {
     
     // Management
     { href: '/company', icon: Building2, label: 'Company', section: 'management' },
+    { href: '/subscriptions', icon: Crown, label: 'Subscriptions', section: 'management' },
     { href: '/users', icon: Users, label: 'Users', section: 'management' },
     { href: '/tax', icon: Receipt, label: 'Tax', section: 'management' },
     
@@ -73,17 +95,47 @@ export default function Sidebar() {
     { href: '/reports', icon: BarChart3, label: 'Reports', section: 'reports' },
   ]
 
-  const sections = [
-    { id: 'main', label: 'Main' },
-    { id: 'station', label: 'Station' },
-    { id: 'operations', label: 'Operations' },
-    { id: 'accounting', label: 'Accounting' },
-    { id: 'sales', label: 'Sales' },
-    { id: 'inventory', label: 'Inventory' },
-    { id: 'hr', label: 'HR & Payroll' },
-    { id: 'management', label: 'Management' },
-    { id: 'reports', label: 'Reports' },
-  ]
+  // Filter menu items based on user role
+  const getFilteredMenuItems = () => {
+    if (userRole === 'cashier') {
+      // Cashiers see only: POS, Customers (for sales), and Reports
+      return menuItems.filter(item => 
+        item.href === '/cashier' || 
+        item.href === '/customers' ||
+        item.href === '/reports'
+      )
+    }
+    // Admin and other roles see all items
+    return menuItems
+  }
+
+  const filteredMenuItems = getFilteredMenuItems()
+
+  // Filter sections based on visible menu items
+  const getFilteredSections = () => {
+    if (userRole === 'cashier') {
+      // Cashiers see only: Main (POS), Sales (Customers), and Reports
+      return [
+        { id: 'main', label: 'Main' },
+        { id: 'sales', label: 'Sales' },
+        { id: 'reports', label: 'Reports' },
+      ]
+    }
+    // Admin and other roles see all sections
+    return [
+      { id: 'main', label: 'Main' },
+      { id: 'station', label: 'Station' },
+      { id: 'operations', label: 'Operations' },
+      { id: 'accounting', label: 'Accounting' },
+      { id: 'sales', label: 'Sales' },
+      { id: 'inventory', label: 'Inventory' },
+      { id: 'hr', label: 'HR & Payroll' },
+      { id: 'management', label: 'Management' },
+      { id: 'reports', label: 'Reports' },
+    ]
+  }
+
+  const sections = getFilteredSections()
 
   const handleLogout = () => {
     localStorage.removeItem('access_token')
@@ -103,7 +155,7 @@ export default function Sidebar() {
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto p-4">
         {sections.map((section) => {
-          const sectionItems = menuItems.filter(item => item.section === section.id)
+          const sectionItems = filteredMenuItems.filter(item => item.section === section.id)
           if (sectionItems.length === 0) return null
 
           return (

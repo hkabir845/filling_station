@@ -4,6 +4,7 @@ Customer Schemas
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 from decimal import Decimal
+from datetime import date
 
 
 class CustomerBase(BaseModel):
@@ -18,8 +19,8 @@ class CustomerBase(BaseModel):
 
 class CustomerCreate(CustomerBase):
     """Create customer schema"""
-    company_id: int
     opening_balance: Optional[Decimal] = Decimal("0.00")
+    opening_balance_date: Optional[date] = None
 
 
 class CustomerUpdate(BaseModel):
@@ -30,16 +31,24 @@ class CustomerUpdate(BaseModel):
     display_name: Optional[str] = None
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
+    is_active: Optional[bool] = None
+    opening_balance: Optional[Decimal] = None
+    opening_balance_date: Optional[date] = None
 
 
 class CustomerResponse(CustomerBase):
     """Customer response schema"""
     id: int
     customer_number: str
+    opening_balance: Decimal
+    opening_balance_date: Optional[date] = None
     current_balance: Decimal
+    is_active: bool
     
     class Config:
         from_attributes = True
+
+
 
 
 

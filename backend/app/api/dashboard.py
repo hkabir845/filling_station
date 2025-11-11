@@ -108,12 +108,46 @@ async def get_dashboard_stats(
         Nozzle.is_active == True
     ).scalar() or 0
     
+    # Total customers
+    from app.models.customer import Customer
+    total_customers = db.query(func.count(Customer.id)).filter(
+        Customer.company_id == current_user.company_id,
+        Customer.is_deleted == False
+    ).scalar() or 0
+    
+    # Total vendors
+    from app.models.vendor import Vendor
+    total_vendors = db.query(func.count(Vendor.id)).filter(
+        Vendor.company_id == current_user.company_id,
+        Vendor.is_deleted == False
+    ).scalar() or 0
+    
+    # Total bills / accounts payable
+    from app.models.bill import Bill
+    total_bills = db.query(func.count(Bill.id)).filter(
+        Bill.company_id == current_user.company_id,
+        Bill.is_deleted == False
+    ).scalar() or 0
+    
+    # Total accounts payable (unpaid bills)
+    total_accounts_payable = db.query(func.sum(Bill.balance_due)).filter(
+        Bill.company_id == current_user.company_id,
+        Bill.is_deleted == False,
+        Bill.balance_due > 0
+    ).scalar() or 0
+    
     return {
         "today_sales": float(today_sales),
         "total_invoices": total_invoices,
         "pending_invoices": pending_invoices,
-        "active_nozzles": active_nozzles
+        "active_nozzles": active_nozzles,
+        "total_customers": total_customers,
+        "total_vendors": total_vendors,
+        "total_bills": total_bills,
+        "total_accounts_payable": float(total_accounts_payable)
     }
+
+
 
 
 

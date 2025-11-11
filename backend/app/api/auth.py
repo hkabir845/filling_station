@@ -63,42 +63,71 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = 
     """
     Login and get access token
     """
-    # Find user
-    user = db.query(User).filter(User.username == form_data.username).first()
-    
-    if not user or not verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password",
-            headers={"WWW-Authenticate": "Bearer"},
+    try:
+        # Find user
+        user = db.query(User).filter(User.username == form_data.username).first()
+        
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Incorrect username or password",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        
+        # Verify password
+        try:
+            password_valid = verify_password(form_data.password, user.hashed_password)
+        except Exception as e:
+            print(f"Password verification error: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Incorrect username or password",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        
+        if not password_valid:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Incorrect username or password",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        
+        if not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Inactive user"
+            )
+        
+        # Create tokens
+        access_token = create_access_token(data={"sub": user.username, "role": user.role.value})
+        refresh_token = create_refresh_token(data={"sub": user.username})
+        
+        # Convert user model to response schema
+        user_response = UserResponse(
+            id=user.id,
+            username=user.username,
+            email=user.email,
+            full_name=user.full_name,
+            role=user.role,
+            company_id=user.company_id
         )
-    
-    if not user.is_active:
+        
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "bearer",
+            "user": user_response
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Login error: {type(e).__name__}: {str(e)}")
+        import traceback
+        traceback.print_exc()
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Inactive user"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Internal server error during login: {str(e)}"
         )
-    
-    # Create tokens
-    access_token = create_access_token(data={"sub": user.username, "role": user.role.value})
-    refresh_token = create_refresh_token(data={"sub": user.username})
-    
-    # Convert user model to response schema
-    user_response = UserResponse(
-        id=user.id,
-        username=user.username,
-        email=user.email,
-        full_name=user.full_name,
-        role=user.role,
-        company_id=user.company_id
-    )
-    
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        "user": user_response
-    }
 
 
 @router.post("/refresh", response_model=Token)

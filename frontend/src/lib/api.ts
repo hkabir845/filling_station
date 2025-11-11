@@ -2,6 +2,7 @@
  * API client for making HTTP requests to the backend
  */
 import axios from 'axios'
+import { getTenantFromHost } from './tenant'
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
 
@@ -12,7 +13,7 @@ const api = axios.create({
   },
 })
 
-// Request interceptor to add auth token
+// Request interceptor to add auth token, tenant subdomain, and ensure trailing slashes for list endpoints
 api.interceptors.request.use(
   (config) => {
     // Only access localStorage on the client side
@@ -21,7 +22,22 @@ api.interceptors.request.use(
       if (token) {
         config.headers.Authorization = `Bearer ${token}`
       }
+      
+      // Add tenant subdomain header if available
+      const subdomain = getTenantFromHost()
+      if (subdomain) {
+        config.headers['X-Tenant-Subdomain'] = subdomain
+      }
     }
+    
+    // Add trailing slash to list endpoints if not present and no path params
+    if (config.url && !config.url.includes('?') && !config.url.match(/\/\d+$/) && !config.url.endsWith('/')) {
+      // Only add trailing slash if it's a GET request to a list endpoint
+      if (config.method === 'get' && !config.url.includes('.')) {
+        config.url = config.url + '/'
+      }
+    }
+    
     return config
   },
   (error) => {

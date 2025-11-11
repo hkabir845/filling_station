@@ -76,6 +76,7 @@ async def create_vendor(
         email=vendor_data.email,
         phone=vendor_data.phone,
         opening_balance=vendor_data.opening_balance,
+        opening_balance_date=vendor_data.opening_balance_date,
         current_balance=vendor_data.opening_balance,
         company_id=current_user.company_id
     )
@@ -140,6 +141,8 @@ async def delete_vendor(
     db.commit()
     
     return None
+
+
 
 
 

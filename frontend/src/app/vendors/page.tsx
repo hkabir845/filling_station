@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Sidebar from '@/components/Sidebar'
 import { Plus, Edit, Trash2, Search } from 'lucide-react'
+import { useToast } from '@/components/Toast'
 
 interface Vendor {
   id: number
@@ -18,10 +19,13 @@ interface Vendor {
 
 export default function VendorsPage() {
   const router = useRouter()
+  const toast = useToast()
   const [vendors, setVendors] = useState<Vendor[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [showModal, setShowModal] = useState(false)
+  const [editingVendor, setEditingVendor] = useState<Vendor | null>(null)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState<number | null>(null)
   const [formData, setFormData] = useState({
     company_name: '',
     display_name: '',
@@ -29,7 +33,8 @@ export default function VendorsPage() {
     phone: '',
     billing_address_line1: '',
     opening_balance: 0,
-    opening_balance_date: new Date().toISOString().split('T')[0]
+    opening_balance_date: new Date().toISOString().split('T')[0],
+    is_active: true
   })
 
   useEffect(() => {
@@ -44,15 +49,20 @@ export default function VendorsPage() {
   const fetchVendors = async () => {
     try {
       const token = localStorage.getItem('access_token')
-      const response = await fetch('http://localhost:8000/api/vendors/', {
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      const response = await fetch(`${baseUrl}/vendors/`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       if (response.ok) {
         const data = await response.json()
         setVendors(data)
+      } else {
+        console.error('Failed to load vendors:', response.status)
+        toast.error('Failed to load vendors')
       }
     } catch (error) {
       console.error('Error fetching vendors:', error)
+      toast.error('Error connecting to server')
     } finally {
       setLoading(false)
     }
@@ -62,7 +72,8 @@ export default function VendorsPage() {
     e.preventDefault()
     try {
       const token = localStorage.getItem('access_token')
-      const response = await fetch('http://localhost:8000/api/vendors/', {
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      const response = await fetch(`${baseUrl}/vendors/`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -71,21 +82,120 @@ export default function VendorsPage() {
         body: JSON.stringify(formData)
       })
       if (response.ok) {
+        toast.success('Vendor created successfully!')
         setShowModal(false)
         fetchVendors()
-        setFormData({
-          company_name: '',
-          display_name: '',
-          email: '',
-          phone: '',
-          billing_address_line1: '',
-          opening_balance: 0,
-          opening_balance_date: new Date().toISOString().split('T')[0]
-        })
+        resetForm()
+      } else {
+        const error = await response.json().catch(() => ({ detail: 'Failed to create vendor' }))
+        console.error('Failed to create vendor:', error)
+        toast.error(error.detail || 'Failed to create vendor')
       }
     } catch (error) {
       console.error('Error creating vendor:', error)
+      toast.error('Error connecting to server')
     }
+  }
+
+  const handleEdit = (vendor: Vendor) => {
+    setEditingVendor(vendor)
+    setFormData({
+      company_name: vendor.company_name || '',
+      display_name: vendor.display_name || '',
+      email: vendor.email || '',
+      phone: vendor.phone || '',
+      billing_address_line1: '',
+      opening_balance: Number((vendor as any).opening_balance || vendor.current_balance || 0),
+      opening_balance_date: (vendor as any).opening_balance_date
+        ? new Date((vendor as any).opening_balance_date).toISOString().split('T')[0]
+        : new Date().toISOString().split('T')[0],
+      is_active: vendor.is_active
+    })
+    setShowModal(true)
+  }
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingVendor) return
+
+    try {
+      const token = localStorage.getItem('access_token')
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      const response = await fetch(`${baseUrl}/vendors/${editingVendor.id}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          company_name: formData.company_name,
+          display_name: formData.display_name,
+          email: formData.email || null,
+          phone: formData.phone || null,
+          is_active: formData.is_active,
+          opening_balance: formData.opening_balance,
+          opening_balance_date: formData.opening_balance_date || null
+        })
+      })
+      if (response.ok) {
+        toast.success('Vendor updated successfully!')
+        setShowModal(false)
+        setEditingVendor(null)
+        fetchVendors()
+        resetForm()
+      } else {
+        const error = await response.json().catch(() => ({ detail: 'Failed to update vendor' }))
+        console.error('Failed to update vendor:', error)
+        toast.error(error.detail || 'Failed to update vendor')
+      }
+    } catch (error) {
+      console.error('Error updating vendor:', error)
+      toast.error('Error connecting to server')
+    }
+  }
+
+  const handleDelete = async (vendorId: number) => {
+    try {
+      const token = localStorage.getItem('access_token')
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      const response = await fetch(`${baseUrl}/vendors/${vendorId}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      })
+      if (response.ok || response.status === 204) {
+        toast.success('Vendor deleted successfully!')
+        setShowDeleteConfirm(null)
+        fetchVendors()
+      } else {
+        const error = await response.json().catch(() => ({ detail: 'Failed to delete vendor' }))
+        console.error('Failed to delete vendor:', error)
+        toast.error(error.detail || 'Failed to delete vendor')
+      }
+    } catch (error) {
+      console.error('Error deleting vendor:', error)
+      toast.error('Error connecting to server')
+    }
+  }
+
+  const resetForm = () => {
+    setFormData({
+      company_name: '',
+      display_name: '',
+      email: '',
+      phone: '',
+      billing_address_line1: '',
+      opening_balance: 0,
+      opening_balance_date: new Date().toISOString().split('T')[0],
+      is_active: true
+    })
+    setEditingVendor(null)
+  }
+
+  const handleCloseModal = () => {
+    setShowModal(false)
+    resetForm()
   }
 
   const filteredVendors = vendors.filter(vendor =>
@@ -171,7 +281,7 @@ export default function VendorsPage() {
                       {vendor.email}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      ${Number(vendor.current_balance || 0).toFixed(2)}
+                      ৳{Number(vendor.current_balance || 0).toFixed(2)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${
@@ -181,10 +291,18 @@ export default function VendorsPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <button className="text-blue-600 hover:text-blue-900 mr-3">
+                      <button 
+                        onClick={() => handleEdit(vendor)}
+                        className="text-blue-600 hover:text-blue-900 mr-3"
+                        title="Edit vendor"
+                      >
                         <Edit className="h-4 w-4" />
                       </button>
-                      <button className="text-red-600 hover:text-red-900">
+                      <button 
+                        onClick={() => setShowDeleteConfirm(vendor.id)}
+                        className="text-red-600 hover:text-red-900"
+                        title="Delete vendor"
+                      >
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </td>
@@ -195,12 +313,40 @@ export default function VendorsPage() {
           </div>
         )}
 
-        {/* Create Modal */}
+        {/* Delete Confirmation Modal */}
+        {showDeleteConfirm && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full">
+              <h2 className="text-xl font-bold mb-4">Delete Vendor</h2>
+              <p className="text-gray-600 mb-6">
+                Are you sure you want to delete this vendor? This action cannot be undone.
+              </p>
+              <div className="flex justify-end space-x-3">
+                <button
+                  onClick={() => setShowDeleteConfirm(null)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => handleDelete(showDeleteConfirm)}
+                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Create/Edit Modal */}
         {showModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white rounded-lg p-8 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-              <h2 className="text-2xl font-bold mb-6">Add New Vendor</h2>
-              <form onSubmit={handleCreate}>
+              <h2 className="text-2xl font-bold mb-6">
+                {editingVendor ? 'Edit Vendor' : 'Add New Vendor'}
+              </h2>
+              <form onSubmit={editingVendor ? handleUpdate : handleCreate}>
                 <div className="grid grid-cols-2 gap-4 mb-4">
                   <div className="col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -245,29 +391,52 @@ export default function VendorsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Opening Balance</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Opening Balance ৳
+                    </label>
                     <input
                       type="number"
                       step="0.01"
                       value={formData.opening_balance}
-                      onChange={(e) => setFormData({ ...formData, opening_balance: parseFloat(e.target.value) })}
+                      onChange={(e) => setFormData({ ...formData, opening_balance: parseFloat(e.target.value) || 0 })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      placeholder="0.00"
                     />
+                    <p className="mt-1 text-xs text-gray-500">
+                      {editingVendor ? 'Update opening balance if needed' : 'Starting balance you owe this vendor'}
+                    </p>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">As of Date</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      As of Date *
+                    </label>
                     <input
                       type="date"
+                      required
                       value={formData.opening_balance_date}
                       onChange={(e) => setFormData({ ...formData, opening_balance_date: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                     />
+                    <p className="mt-1 text-xs text-gray-500">
+                      Date of the opening balance
+                    </p>
+                  </div>
+                  <div className="col-span-2">
+                    <label className="flex items-center space-x-2">
+                      <input
+                        type="checkbox"
+                        checked={formData.is_active}
+                        onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+                        className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                      />
+                      <span className="text-sm font-medium text-gray-700">Active</span>
+                    </label>
                   </div>
                 </div>
                 <div className="flex justify-end space-x-3 mt-6">
                   <button
                     type="button"
-                    onClick={() => setShowModal(false)}
+                    onClick={handleCloseModal}
                     className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
                   >
                     Cancel
@@ -276,7 +445,7 @@ export default function VendorsPage() {
                     type="submit"
                     className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                   >
-                    Create Vendor
+                    {editingVendor ? 'Update Vendor' : 'Create Vendor'}
                   </button>
                 </div>
               </form>

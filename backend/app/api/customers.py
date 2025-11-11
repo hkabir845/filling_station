@@ -73,6 +73,7 @@ async def create_customer(
         email=customer_data.email,
         phone=customer_data.phone,
         opening_balance=customer_data.opening_balance,
+        opening_balance_date=customer_data.opening_balance_date,
         current_balance=customer_data.opening_balance,
         company_id=current_user.company_id
     )

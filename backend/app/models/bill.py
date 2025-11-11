@@ -53,7 +53,7 @@ class Bill(BaseModel):
     company = relationship("Company", back_populates="bills")
     vendor = relationship("Vendor", back_populates="bills")
     line_items = relationship("BillLineItem", back_populates="bill", cascade="all, delete-orphan")
-    payments = relationship("Payment", back_populates="bill")
+    payment_allocations = relationship("PaymentAllocation", foreign_keys="PaymentAllocation.bill_id", back_populates="bill")
     
     def __repr__(self):
         return f"<Bill(number={self.bill_number}, total={self.total_amount}, status={self.status})>"

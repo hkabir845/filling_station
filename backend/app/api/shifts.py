@@ -129,3 +129,14 @@ def get_shift_report(session_id: int, db: Session = Depends(get_db)):
 
 
 
+
+
+
+
+
+
+
+
+
+
+

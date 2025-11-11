@@ -23,7 +23,13 @@ from app.models.vendor import Vendor
 from app.models.employee import Employee
 from app.models.chart_of_accounts import ChartOfAccount, AccountType, AccountSubType
 from app.models.bank_account import BankAccount
+from app.models.journal_entry import JournalEntry, JournalEntryLine
+from app.models.subscription import (
+    SubscriptionPlan, Subscription, SubscriptionPayment, UsageTracking,
+    PlanType, SubscriptionStatus, BillingCycle, PaymentStatus
+)
 from app.utils.security import get_password_hash
+from app.utils.auto_numbering import generate_next_number
 
 def init_database():
     """Initialize database with comprehensive dummy data"""
@@ -750,6 +756,354 @@ def init_database():
         print(f"[OK] {len(employees)} employees created\n")
         
         # =================================================================
+        # 10. JOURNAL ENTRIES (Sample Accounting Entries)
+        # =================================================================
+        print("10. Creating Sample Journal Entries...")
+        
+        # Helper function to generate journal entry number
+        def get_next_journal_entry_number():
+            return generate_next_number(db, JournalEntry, 'entry_number', 'JE', 4, company_id)
+        
+        # Get admin user for created_by
+        admin_user = next((u for u in users if u.role == UserRole.ADMIN), users[0])
+        
+        # Sample Journal Entry 1: Office Supplies Purchase
+        entry1_number = get_next_journal_entry_number()
+        entry1 = JournalEntry(
+            entry_number=entry1_number,
+            entry_date=date(2024, 1, 15),
+            reference="INV-001",
+            description="Office supplies purchase for Q1 2024",
+            total_debit=Decimal("250.00"),
+            total_credit=Decimal("250.00"),
+            is_posted=True,
+            company_id=company_id,
+            created_by=admin_user.id
+        )
+        db.add(entry1)
+        db.flush()
+        
+        # Entry 1 Lines: Debit Office Supplies, Credit Accounts Payable
+        office_supplies_account = next((a for a in accounts if a.account_number == 6500), None)
+        accounts_payable_account = next((a for a in accounts if a.account_number == 2000), None)
+        
+        if office_supplies_account and accounts_payable_account:
+            line1_1 = JournalEntryLine(
+                journal_entry_id=entry1.id,
+                line_number=1,
+                description="Office supplies purchase",
+                debit_account_id=office_supplies_account.id,
+                credit_account_id=None,
+                amount=Decimal("250.00")
+            )
+            line1_2 = JournalEntryLine(
+                journal_entry_id=entry1.id,
+                line_number=2,
+                description="Payment to vendor",
+                debit_account_id=None,
+                credit_account_id=accounts_payable_account.id,
+                amount=Decimal("250.00")
+            )
+            db.add(line1_1)
+            db.add(line1_2)
+            # Update account balances
+            office_supplies_account.current_balance = (office_supplies_account.current_balance or Decimal("0.00")) + Decimal("250.00")
+            accounts_payable_account.current_balance = (accounts_payable_account.current_balance or Decimal("0.00")) + Decimal("250.00")
+        
+        print(f"  [OK] Journal Entry: {entry1_number} - Office Supplies Purchase")
+        
+        # Sample Journal Entry 2: Equipment Depreciation
+        entry2_number = get_next_journal_entry_number()
+        entry2 = JournalEntry(
+            entry_number=entry2_number,
+            entry_date=date(2024, 1, 31),
+            reference="DEP-001",
+            description="Monthly depreciation expense for equipment",
+            total_debit=Decimal("1500.00"),
+            total_credit=Decimal("1500.00"),
+            is_posted=True,
+            company_id=company_id,
+            created_by=admin_user.id
+        )
+        db.add(entry2)
+        db.flush()
+        
+        # Entry 2 Lines: Debit Depreciation Expense, Credit Accumulated Depreciation
+        depreciation_expense_account = next((a for a in accounts if a.account_number == 6900), None)
+        accumulated_depreciation_account = next((a for a in accounts if a.account_number == 1550), None)
+        
+        if depreciation_expense_account and accumulated_depreciation_account:
+            line2_1 = JournalEntryLine(
+                journal_entry_id=entry2.id,
+                line_number=1,
+                description="Monthly depreciation - equipment",
+                debit_account_id=depreciation_expense_account.id,
+                credit_account_id=None,
+                amount=Decimal("1500.00")
+            )
+            line2_2 = JournalEntryLine(
+                journal_entry_id=entry2.id,
+                line_number=2,
+                description="Accumulated depreciation",
+                debit_account_id=None,
+                credit_account_id=accumulated_depreciation_account.id,
+                amount=Decimal("1500.00")
+            )
+            db.add(line2_1)
+            db.add(line2_2)
+            # Update account balances
+            depreciation_expense_account.current_balance = (depreciation_expense_account.current_balance or Decimal("0.00")) + Decimal("1500.00")
+            accumulated_depreciation_account.current_balance = (accumulated_depreciation_account.current_balance or Decimal("0.00")) - Decimal("1500.00")
+        
+        print(f"  [OK] Journal Entry: {entry2_number} - Equipment Depreciation")
+        
+        # Sample Journal Entry 3: Rent Payment
+        entry3_number = get_next_journal_entry_number()
+        entry3 = JournalEntry(
+            entry_number=entry3_number,
+            entry_date=date(2024, 2, 1),
+            reference="RENT-001",
+            description="Monthly rent payment for February 2024",
+            total_debit=Decimal("5000.00"),
+            total_credit=Decimal("5000.00"),
+            is_posted=True,
+            company_id=company_id,
+            created_by=admin_user.id
+        )
+        db.add(entry3)
+        db.flush()
+        
+        # Entry 3 Lines: Debit Rent Expense, Credit Bank Account
+        rent_expense_account = next((a for a in accounts if a.account_number == 6100), None)
+        bank_account = next((a for a in accounts if a.account_number == 1020), None)
+        
+        if rent_expense_account and bank_account:
+            line3_1 = JournalEntryLine(
+                journal_entry_id=entry3.id,
+                line_number=1,
+                description="Monthly rent expense",
+                debit_account_id=rent_expense_account.id,
+                credit_account_id=None,
+                amount=Decimal("5000.00")
+            )
+            line3_2 = JournalEntryLine(
+                journal_entry_id=entry3.id,
+                line_number=2,
+                description="Bank payment",
+                debit_account_id=None,
+                credit_account_id=bank_account.id,
+                amount=Decimal("5000.00")
+            )
+            db.add(line3_1)
+            db.add(line3_2)
+            # Update account balances
+            rent_expense_account.current_balance = (rent_expense_account.current_balance or Decimal("0.00")) + Decimal("5000.00")
+            bank_account.current_balance = (bank_account.current_balance or Decimal("0.00")) - Decimal("5000.00")
+        
+        print(f"  [OK] Journal Entry: {entry3_number} - Rent Payment")
+        
+        # Sample Journal Entry 4: Utility Bill Payment
+        entry4_number = get_next_journal_entry_number()
+        entry4 = JournalEntry(
+            entry_number=entry4_number,
+            entry_date=date(2024, 2, 5),
+            reference="UTIL-001",
+            description="Electricity bill payment for January 2024",
+            total_debit=Decimal("850.00"),
+            total_credit=Decimal("850.00"),
+            is_posted=False,  # Not posted yet
+            company_id=company_id,
+            created_by=admin_user.id
+        )
+        db.add(entry4)
+        db.flush()
+        
+        # Entry 4 Lines: Debit Utilities Expense, Credit Accounts Payable
+        utilities_expense_account = next((a for a in accounts if a.account_number == 6200), None)
+        
+        if utilities_expense_account and accounts_payable_account:
+            line4_1 = JournalEntryLine(
+                journal_entry_id=entry4.id,
+                line_number=1,
+                description="Electricity bill - January 2024",
+                debit_account_id=utilities_expense_account.id,
+                credit_account_id=None,
+                amount=Decimal("850.00")
+            )
+            line4_2 = JournalEntryLine(
+                journal_entry_id=entry4.id,
+                line_number=2,
+                description="Payable to utility company",
+                debit_account_id=None,
+                credit_account_id=accounts_payable_account.id,
+                amount=Decimal("850.00")
+            )
+            db.add(line4_1)
+            db.add(line4_2)
+        
+        print(f"  [OK] Journal Entry: {entry4_number} - Utility Bill (Unposted)")
+        
+        # Sample Journal Entry 5: Owner's Draw
+        entry5_number = get_next_journal_entry_number()
+        entry5 = JournalEntry(
+            entry_number=entry5_number,
+            entry_date=date(2024, 2, 10),
+            reference="DRAW-001",
+            description="Owner's personal draw",
+            total_debit=Decimal("2000.00"),
+            total_credit=Decimal("2000.00"),
+            is_posted=True,
+            company_id=company_id,
+            created_by=admin_user.id
+        )
+        db.add(entry5)
+        db.flush()
+        
+        # Entry 5 Lines: Debit Owner's Draw, Credit Bank Account
+        owners_draw_account = next((a for a in accounts if a.account_number == 3200), None)
+        
+        if owners_draw_account and bank_account:
+            line5_1 = JournalEntryLine(
+                journal_entry_id=entry5.id,
+                line_number=1,
+                description="Owner's personal withdrawal",
+                debit_account_id=owners_draw_account.id,
+                credit_account_id=None,
+                amount=Decimal("2000.00")
+            )
+            line5_2 = JournalEntryLine(
+                journal_entry_id=entry5.id,
+                line_number=2,
+                description="Bank payment",
+                debit_account_id=None,
+                credit_account_id=bank_account.id,
+                amount=Decimal("2000.00")
+            )
+            db.add(line5_1)
+            db.add(line5_2)
+            # Update account balances
+            owners_draw_account.current_balance = (owners_draw_account.current_balance or Decimal("0.00")) - Decimal("2000.00")
+            bank_account.current_balance = (bank_account.current_balance or Decimal("0.00")) - Decimal("2000.00")
+        
+        print(f"  [OK] Journal Entry: {entry5_number} - Owner's Draw")
+        
+        db.flush()
+        print(f"[OK] 5 sample journal entries created\n")
+        
+        # =================================================================
+        # 11. SUBSCRIPTION PLANS (SaaS Plans)
+        # =================================================================
+        print("11. Creating Subscription Plans...")
+        
+        plans_data = [
+            {
+                "plan_code": "FREE",
+                "plan_name": "Free Plan",
+                "plan_type": PlanType.FREE,
+                "description": "Perfect for getting started. Try all features with basic limits.",
+                "price_monthly": Decimal("0.00"),
+                "price_quarterly": Decimal("0.00"),
+                "price_yearly": Decimal("0.00"),
+                "currency": "USD",
+                "features": ["basic_erp", "single_station", "basic_reporting"],
+                "limits": {"stations": 1, "users": 3, "storage_gb": 1},
+                "trial_days": 14,
+                "is_featured": False,
+                "display_order": 1,
+                "is_active": True
+            },
+            {
+                "plan_code": "BASIC",
+                "plan_name": "Basic Plan",
+                "plan_type": PlanType.BASIC,
+                "description": "For small filling stations. Manage one location with essential features.",
+                "price_monthly": Decimal("49.00"),
+                "price_quarterly": Decimal("135.00"),  # 10% discount
+                "price_yearly": Decimal("490.00"),  # ~17% discount
+                "currency": "USD",
+                "features": ["full_erp", "single_station", "advanced_reporting", "email_support", "api_access"],
+                "limits": {"stations": 1, "users": 5, "storage_gb": 10},
+                "trial_days": 14,
+                "is_featured": True,
+                "display_order": 2,
+                "is_active": True
+            },
+            {
+                "plan_code": "PROFESSIONAL",
+                "plan_name": "Professional Plan",
+                "plan_type": PlanType.PROFESSIONAL,
+                "description": "For growing businesses. Multiple locations with advanced features.",
+                "price_monthly": Decimal("149.00"),
+                "price_quarterly": Decimal("405.00"),  # 10% discount
+                "price_yearly": Decimal("1490.00"),  # ~17% discount
+                "currency": "USD",
+                "features": ["full_erp", "multi_station", "advanced_reporting", "priority_support", "api_access", "custom_reports", "export_data"],
+                "limits": {"stations": 5, "users": 20, "storage_gb": 100},
+                "trial_days": 14,
+                "is_featured": True,
+                "display_order": 3,
+                "is_active": True
+            },
+            {
+                "plan_code": "ENTERPRISE",
+                "plan_name": "Enterprise Plan",
+                "plan_type": PlanType.ENTERPRISE,
+                "description": "For large operations. Unlimited locations with premium features and dedicated support.",
+                "price_monthly": Decimal("499.00"),
+                "price_quarterly": Decimal("1347.00"),  # 10% discount
+                "price_yearly": Decimal("4990.00"),  # ~17% discount
+                "currency": "USD",
+                "features": ["full_erp", "unlimited_stations", "advanced_reporting", "dedicated_support", "api_access", "custom_reports", "export_data", "custom_integrations", "white_label"],
+                "limits": {"stations": -1, "users": -1, "storage_gb": -1},  # -1 means unlimited
+                "trial_days": 30,
+                "is_featured": False,
+                "display_order": 4,
+                "is_active": True
+            }
+        ]
+        
+        plans = []
+        for plan_data in plans_data:
+            plan = SubscriptionPlan(**plan_data)
+            db.add(plan)
+            plans.append(plan)
+            print(f"  [OK] Plan: {plan.plan_name} ({plan.plan_code}) - ${plan.price_monthly}/month")
+        
+        db.flush()
+        print(f"[OK] {len(plans)} subscription plans created\n")
+        
+        # =================================================================
+        # 12. CREATE DEFAULT SUBSCRIPTION FOR COMPANY
+        # =================================================================
+        print("12. Creating Default Subscription...")
+        
+        # Get the Professional plan (or first active plan)
+        default_plan = next((p for p in plans if p.plan_code == "PROFESSIONAL"), plans[0] if plans else None)
+        
+        if default_plan:
+            # Create subscription for the company
+            today = date.today()
+            trial_end = today + timedelta(days=default_plan.trial_days) if default_plan.trial_days > 0 else None
+            
+            subscription = Subscription(
+                company_id=company_id,
+                plan_id=default_plan.id,
+                status=SubscriptionStatus.TRIAL if default_plan.trial_days > 0 else SubscriptionStatus.ACTIVE,
+                billing_cycle=BillingCycle.MONTHLY,
+                price=default_plan.price_monthly,
+                trial_start_date=today if default_plan.trial_days > 0 else None,
+                trial_end_date=trial_end,
+                current_period_start=today,
+                current_period_end=today + timedelta(days=30),
+                cancel_at_period_end=False
+            )
+            
+            db.add(subscription)
+            db.flush()
+            print(f"  [OK] Subscription created: {default_plan.plan_name} (Status: {subscription.status.value})")
+            print(f"[OK] Default subscription created\n")
+        
+        # =================================================================
         # COMMIT ALL DATA
         # =================================================================
         print("Committing all data to database...")
@@ -780,6 +1134,9 @@ def init_database():
         print(f"\nCustomers:         {len(customers)}")
         print(f"Vendors:           {len(vendors)}")
         print(f"Employees:         {len(employees)}")
+        print(f"Journal Entries:   5 (4 posted, 1 unposted)")
+        print(f"Subscription Plans: 4 (Free, Basic, Professional, Enterprise)")
+        print(f"Default Subscription: Professional Plan (Trial)")
         print(f"\n Opening Balances: As of {as_of_date}")
         print(f"  - Total Assets:    $1,693,200.00")
         print(f"  - Total Liabilities: $484,700.00")

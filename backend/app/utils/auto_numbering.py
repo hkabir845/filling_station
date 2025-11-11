@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, select
 
 
-def generate_next_number(db: Session, model_class, field_name: str, prefix: str, padding: int = 4) -> str:
+def generate_next_number(db: Session, model_class, field_name: str, prefix: str, padding: int = 4, company_id: int = None) -> str:
     """
     Generate the next sequential number for a model
     
@@ -26,10 +26,15 @@ def generate_next_number(db: Session, model_class, field_name: str, prefix: str,
     # Get the field attribute from the model
     field = getattr(model_class, field_name)
     
-    # Find all existing numbers with this prefix
-    existing_numbers = db.query(field).filter(
-        field.like(f"{prefix}-%")
-    ).all()
+    # Build query filter
+    query = db.query(field).filter(field.like(f"{prefix}-%"))
+    
+    # Filter by company if company_id is provided and model has company_id
+    if company_id and hasattr(model_class, 'company_id'):
+        company_id_field = getattr(model_class, 'company_id')
+        query = query.filter(company_id_field == company_id)
+    
+    existing_numbers = query.all()
     
     if not existing_numbers:
         # First number
@@ -195,6 +200,24 @@ def generate_item_number(db: Session) -> str:
     """Generate next item/product number: ITM-0001, ITM-0002, etc."""
     from app.models.item import Item
     return generate_next_number(db, Item, 'item_number', 'ITM')
+
+
+def generate_bill_number(db: Session, company_id: int = None) -> str:
+    """Generate next bill number: BILL-0001, BILL-0002, etc."""
+    from app.models.bill import Bill
+    return generate_next_number(db, Bill, 'bill_number', 'BILL')
+
+
+def generate_payment_number(db: Session, company_id: int = None) -> str:
+    """Generate next payment number: PAY-0001, PAY-0002, etc."""
+    from app.models.payment import Payment
+    return generate_next_number(db, Payment, 'payment_number', 'PAY', company_id=company_id)
+
+
+def generate_deposit_number(db: Session, company_id: int = None) -> str:
+    """Generate next deposit number: DEP-0001, DEP-0002, etc."""
+    from app.models.payment import Deposit
+    return generate_next_number(db, Deposit, 'deposit_number', 'DEP', company_id=company_id)
 
 
 # Configurable prefixes (can be stored in database or config)

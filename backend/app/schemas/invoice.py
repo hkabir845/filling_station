@@ -6,7 +6,7 @@ from typing import List, Optional
 from decimal import Decimal
 from datetime import date
 
-from app.models.invoice import InvoiceStatus
+from app.models.invoice import InvoiceStatus, InvoiceSource
 
 
 class InvoiceLineItemBase(BaseModel):
@@ -37,6 +37,9 @@ class InvoiceBase(BaseModel):
     customer_id: int
     invoice_date: date
     due_date: Optional[date] = None
+    source: InvoiceSource = InvoiceSource.MANUAL
+    pos_receipt_number: Optional[str] = None
+    pos_session_id: Optional[int] = None
 
 
 class InvoiceCreate(InvoiceBase):
@@ -50,6 +53,9 @@ class InvoiceResponse(InvoiceBase):
     id: int
     invoice_number: str
     status: InvoiceStatus
+    source: InvoiceSource
+    pos_receipt_number: Optional[str]
+    pos_session_id: Optional[int]
     subtotal: Decimal
     tax_amount: Decimal
     total_amount: Decimal
@@ -58,6 +64,17 @@ class InvoiceResponse(InvoiceBase):
     
     class Config:
         from_attributes = True
+
+
+
+
+
+
+
+
+
+
+
 
 
 

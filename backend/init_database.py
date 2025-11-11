@@ -25,8 +25,8 @@ def init_company(db: Session):
     print("\nInitializing company...")
     
     company = Company(
-        name="Main Filling Station Ltd",
-        legal_name="Main Filling Station Limited",
+        name="Adib Filling Station Ltd",
+        legal_name="Adib Filling Station Limited",
         tax_id="FS-2025-001",
         email="info@mainfs.com",
         phone="+1-555-0100",

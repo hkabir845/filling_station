@@ -51,3 +51,14 @@ class TankDipWithDetails(TankDipResponse):
 
 
 
+
+
+
+
+
+
+
+
+
+
+

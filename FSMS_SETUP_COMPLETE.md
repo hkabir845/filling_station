@@ -12,7 +12,7 @@
 - ✅ **Database Initialization** with sample data
 
 ### Database (100% Populated)
-- ✅ 1 Company: Main Filling Station Ltd
+- ✅ 1 Company: Adib Filling Station Ltd
 - ✅ 3 Users: admin, accountant, cashier1
 - ✅ 36 Chart of Accounts (QuickBooks-aligned)
 - ✅ 5 Products (Diesel, Petrol 87/91, LPG, Car Wash)
@@ -346,6 +346,17 @@ Your **Filling Station Management System (FSMS)** is now fully operational with:
 ---
 
 *For support or questions, refer to the API documentation at http://localhost:8000/api/docs*
+
+
+
+
+
+
+
+
+
+
+
 
 
 

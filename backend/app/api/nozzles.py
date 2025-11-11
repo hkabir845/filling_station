@@ -13,18 +13,98 @@ from app.utils.auto_numbering import generate_nozzle_number
 
 router = APIRouter()
 
-@router.get("/", response_model=List[NozzleResponse])
+@router.get("/")
 def get_nozzles(
     skip: int = 0, 
     limit: int = 100, 
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
-    """Get all nozzles for the company"""
+    """Get all nozzles with relationships for the company"""
+    from app.models.meter import Meter
+    from app.models.dispenser import Dispenser
+    from app.models.island import Island
+    from app.models.station import Station
+    from app.models.tank import Tank
+    from app.models.item import Item
+    
+    # Handle case where user might not have company_id
+    company_id = current_user.company_id or 1
     nozzles = db.query(Nozzle).filter(
-        Nozzle.company_id == current_user.company_id
+        Nozzle.company_id == company_id,
+        Nozzle.is_deleted == False
     ).offset(skip).limit(limit).all()
-    return nozzles
+    
+    result = []
+    for nozzle in nozzles:
+        # Get meter info
+        meter = db.query(Meter).filter(Meter.id == nozzle.meter_id).first()
+        
+        # Get dispenser info (from meter)
+        dispenser = None
+        island = None
+        station = None
+        if meter:
+            dispenser = db.query(Dispenser).filter(Dispenser.id == meter.dispenser_id).first()
+            if dispenser:
+                island = db.query(Island).filter(Island.id == dispenser.island_id).first()
+                if island:
+                    station = db.query(Station).filter(Station.id == island.station_id).first()
+        
+        # Get tank and product info
+        tank = db.query(Tank).filter(Tank.id == nozzle.tank_id).first()
+        product = None
+        if tank:
+            product = db.query(Item).filter(Item.id == tank.product_id).first()
+        
+        nozzle_data = {
+            "id": nozzle.id,
+            "nozzle_number": nozzle.nozzle_number or "",
+            "nozzle_name": nozzle.nozzle_name or "",
+            "color_code": nozzle.color_code,
+            "is_operational": nozzle.is_operational == "Y",
+            
+            # Meter info
+            "meter_id": nozzle.meter_id,
+            "meter_number": meter.meter_number if meter else None,
+            "meter_name": meter.meter_name if meter else None,
+            "current_reading": float(meter.current_reading) if meter and meter.current_reading is not None else 0.0,
+            
+            # Dispenser info
+            "dispenser_id": dispenser.id if dispenser else None,
+            "dispenser_number": dispenser.dispenser_number if dispenser else None,
+            "dispenser_name": dispenser.dispenser_name if dispenser else None,
+            
+            # Island info
+            "island_id": island.id if island else None,
+            "island_number": island.island_number if island else None,
+            "island_name": island.island_name if island else None,
+            
+            # Station info
+            "station_id": station.id if station else None,
+            "station_number": station.station_number if station else None,
+            "station_name": station.station_name if station else None,
+            
+            # Tank info
+            "tank_id": nozzle.tank_id,
+            "tank_number": tank.tank_number if tank else None,
+            "tank_name": tank.tank_name if tank else None,
+            "current_stock": float(tank.current_stock) if tank and tank.current_stock is not None else 0.0,
+            "tank_capacity": float(tank.capacity) if tank and tank.capacity is not None else 0.0,
+            
+            # Product info
+            "product_id": tank.product_id if tank else None,
+            "product_name": product.name if product else None,
+            "product_price": float(product.unit_price) if product and product.unit_price is not None else 0.0,
+            "unit_price": float(product.unit_price) if product and product.unit_price is not None else 0.0,
+            "product_unit": product.unit if product else "Liters",
+            
+            # For backward compatibility
+            "is_active": nozzle.is_operational == "Y"
+        }
+        result.append(nozzle_data)
+    
+    return result
 
 @router.get("/details", response_model=List[dict])
 def get_nozzles_with_full_details(
@@ -43,8 +123,11 @@ def get_nozzles_with_full_details(
     from app.models.tank import Tank
     from app.models.item import Item
     
+    # Handle case where user might not have company_id
+    company_id = current_user.company_id or 1
     nozzles = db.query(Nozzle).filter(
-        Nozzle.company_id == current_user.company_id
+        Nozzle.company_id == company_id,
+        Nozzle.is_deleted == False
     ).all()
     
     result = []
@@ -72,8 +155,8 @@ def get_nozzles_with_full_details(
         # Build complete nozzle data
         nozzle_data = {
             "id": nozzle.id,
-            "nozzle_number": nozzle.nozzle_number,
-            "nozzle_name": nozzle.nozzle_name,
+            "nozzle_number": nozzle.nozzle_number or "",
+            "nozzle_name": nozzle.nozzle_name or "",
             "color_code": nozzle.color_code,
             "is_operational": nozzle.is_operational == "Y",
             
@@ -81,7 +164,7 @@ def get_nozzles_with_full_details(
             "meter_id": nozzle.meter_id,
             "meter_number": meter.meter_number if meter else None,
             "meter_name": meter.meter_name if meter else None,
-            "current_reading": float(meter.current_reading) if meter else 0.0,
+            "current_reading": float(meter.current_reading) if meter and meter.current_reading is not None else 0.0,
             
             # Dispenser info
             "dispenser_id": dispenser.id if dispenser else None,
@@ -102,13 +185,13 @@ def get_nozzles_with_full_details(
             "tank_id": nozzle.tank_id,
             "tank_number": tank.tank_number if tank else None,
             "tank_name": tank.tank_name if tank else None,
-            "current_stock": float(tank.current_stock) if tank else 0.0,
-            "tank_capacity": float(tank.capacity) if tank else 0.0,
+            "current_stock": float(tank.current_stock) if tank and tank.current_stock is not None else 0.0,
+            "tank_capacity": float(tank.capacity) if tank and tank.capacity is not None else 0.0,
             
             # Product info
             "product_id": tank.product_id if tank else None,
             "product_name": product.name if product else None,
-            "product_price": float(product.unit_price) if product else 0.0,
+            "product_price": float(product.unit_price) if product and product.unit_price is not None else 0.0,
             "product_unit": product.unit if product else "Liters",
         }
         

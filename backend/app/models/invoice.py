@@ -20,6 +20,14 @@ class InvoiceStatus(str, Enum):
     VOID = "void"
 
 
+class InvoiceSource(str, Enum):
+    """Source of invoice creation"""
+    MANUAL = "manual"
+    POS_FUEL = "pos_fuel"
+    POS_GENERAL = "pos_general"
+    POS_MIXED = "pos_mixed"
+
+
 class Invoice(BaseModel):
     """
     Sales Invoice model
@@ -31,6 +39,9 @@ class Invoice(BaseModel):
     invoice_date = Column(Date, default=date.today, nullable=False)
     due_date = Column(Date, nullable=True)
     status = Column(SQLEnum(InvoiceStatus), default=InvoiceStatus.DRAFT, nullable=False)
+    source = Column(SQLEnum(InvoiceSource), default=InvoiceSource.MANUAL, nullable=False)
+    pos_receipt_number = Column(String(50), nullable=True, unique=True, index=True)
+    pos_session_id = Column(Integer, ForeignKey("shift_sessions.id"), nullable=True)
     
     # Customer
     customer_id = Column(Integer, ForeignKey("customer.id"), nullable=False)
@@ -57,7 +68,8 @@ class Invoice(BaseModel):
     company = relationship("Company", back_populates="invoices")
     customer = relationship("Customer", back_populates="invoices")
     line_items = relationship("InvoiceLineItem", back_populates="invoice", cascade="all, delete-orphan")
-    payments = relationship("Payment", back_populates="invoice")
+    payment_allocations = relationship("PaymentAllocation", foreign_keys="PaymentAllocation.invoice_id", back_populates="invoice")
+    shift_session = relationship("ShiftSession", back_populates="invoices", foreign_keys=[pos_session_id])
     
     def __repr__(self):
         return f"<Invoice(number={self.invoice_number}, total={self.total_amount}, status={self.status})>"
@@ -94,6 +106,17 @@ class InvoiceLineItem(BaseModel):
     
     def __repr__(self):
         return f"<InvoiceLineItem(invoice={self.invoice_id}, line={self.line_number})>"
+
+
+
+
+
+
+
+
+
+
+
 
 
 

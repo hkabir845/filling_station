@@ -143,3 +143,14 @@ class BaseService(Generic[T, CreateSchema, UpdateSchema]):
 
 
 
+
+
+
+
+
+
+
+
+
+
+

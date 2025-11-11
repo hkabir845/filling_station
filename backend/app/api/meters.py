@@ -14,18 +14,63 @@ from datetime import datetime
 
 router = APIRouter()
 
-@router.get("/", response_model=List[MeterResponse])
+@router.get("/")
 def get_meters(
     skip: int = 0, 
     limit: int = 100, 
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
-    """Get all meters for the company"""
+    """Get all meters with relationships for the company"""
+    from app.models.dispenser import Dispenser
+    from app.models.island import Island
+    from app.models.station import Station
+    from app.models.nozzle import Nozzle
+    from sqlalchemy import func
+    
+    # Handle case where user might not have company_id
+    company_id = current_user.company_id or 1
     meters = db.query(Meter).filter(
-        Meter.company_id == current_user.company_id
+        Meter.company_id == company_id,
+        Meter.is_deleted == False
     ).offset(skip).limit(limit).all()
-    return meters
+    
+    result = []
+    for meter in meters:
+        # Get dispenser info
+        dispenser = db.query(Dispenser).filter(Dispenser.id == meter.dispenser_id).first()
+        
+        # Get island from dispenser
+        island = None
+        station = None
+        if dispenser:
+            island = db.query(Island).filter(Island.id == dispenser.island_id).first()
+            if island:
+                station = db.query(Station).filter(Station.id == island.station_id).first()
+        
+        # Count nozzles
+        nozzle_count = db.query(func.count(Nozzle.id)).filter(
+            Nozzle.meter_id == meter.id
+        ).scalar() or 0
+        
+        meter_data = {
+            "id": meter.id,
+            "meter_number": meter.meter_number,
+            "meter_name": meter.meter_name,
+            "dispenser_id": meter.dispenser_id,
+            "dispenser_name": dispenser.dispenser_name if dispenser else None,
+            "island_name": island.island_name if island else None,
+            "station_name": station.station_name if station else None,
+            "current_reading": float(meter.current_reading) if meter.current_reading is not None else 0.0,
+            "opening_reading": float(meter.opening_reading) if meter.opening_reading is not None else 0.0,
+            "last_reset_date": meter.calibration_date,
+            "reset_count": 0,  # TODO: Add reset tracking
+            "nozzle_count": nozzle_count,
+            "is_active": True
+        }
+        result.append(meter_data)
+    
+    return result
 
 @router.get("/{meter_id}", response_model=MeterResponse)
 def get_meter(meter_id: int, db: Session = Depends(get_db)):

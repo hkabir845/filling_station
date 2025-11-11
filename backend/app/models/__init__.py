@@ -9,11 +9,12 @@ from app.models.customer import Customer
 from app.models.vendor import Vendor
 from app.models.employee import Employee, EmployeeType
 from app.models.item import Item, ItemType
-from app.models.invoice import Invoice, InvoiceLineItem, InvoiceStatus
+from app.models.invoice import Invoice, InvoiceLineItem, InvoiceStatus, InvoiceSource
 from app.models.bill import Bill, BillLineItem, BillStatus
-from app.models.payment import Payment, PaymentMethod
+from app.models.payment import Payment, PaymentMethod, PaymentType, PaymentAllocation, Deposit, DepositStatus
 from app.models.journal_entry import JournalEntry, JournalEntryLine
 from app.models.bank_account import BankAccount, BankTransaction
+from app.models.fund_transfer import FundTransfer
 from app.models.tax import TaxCode, TaxRate
 from app.models.payroll import Payroll, PayrollItem, Paycheck
 
@@ -27,6 +28,12 @@ from app.models.nozzle import Nozzle, NozzleSale
 from app.models.meter_reading import MeterReading
 from app.models.shift import ShiftTemplate, Shift, ShiftSession
 from app.models.tank_dip import TankDip
+
+# Subscription & Billing
+from app.models.subscription import (
+    SubscriptionPlan, Subscription, SubscriptionPayment, UsageTracking,
+    PlanType, SubscriptionStatus, BillingCycle, PaymentStatus
+)
 
 __all__ = [
     # Base
@@ -52,15 +59,21 @@ __all__ = [
     "Invoice",
     "InvoiceLineItem",
     "InvoiceStatus",
+    "InvoiceSource",
     "Bill",
     "BillLineItem",
     "BillStatus",
     "Payment",
     "PaymentMethod",
+    "PaymentType",
+    "PaymentAllocation",
+    "Deposit",
+    "DepositStatus",
     "JournalEntry",
     "JournalEntryLine",
     "BankAccount",
     "BankTransaction",
+    "FundTransfer",
     "TaxCode",
     "TaxRate",
     "Payroll",
@@ -80,6 +93,16 @@ __all__ = [
     "Shift",
     "ShiftSession",
     "TankDip",
+    
+    # Subscription & Billing
+    "SubscriptionPlan",
+    "Subscription",
+    "SubscriptionPayment",
+    "UsageTracking",
+    "PlanType",
+    "SubscriptionStatus",
+    "BillingCycle",
+    "PaymentStatus",
 ]
 
 

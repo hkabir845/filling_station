@@ -28,7 +28,7 @@
 ### Example Station with 3 Products:
 
 ```
-STATION: Main Filling Station (STN-0001)
+STATION: Adib Filling Station (STN-0001)
 │
 ├── ISLAND 1 (ISL-0001)
 │   │
@@ -358,6 +358,17 @@ NOZ-0001-A → MTR-0001 → DSP-0001 → ISL-0001 → STN-0001
 ---
 
 **✅ System supports perfect 1-to-1 nozzle-meter relationship with flexible tank sharing!**
+
+
+
+
+
+
+
+
+
+
+
 
 
 

@@ -38,6 +38,9 @@ export default function MetersPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [showModal, setShowModal] = useState(false)
   const [showResetModal, setShowResetModal] = useState(false)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleteId, setDeleteId] = useState<number | null>(null)
   const [selectedMeter, setSelectedMeter] = useState<Meter | null>(null)
   const [selectedDispenser, setSelectedDispenser] = useState<string>('')
   const [formData, setFormData] = useState({
@@ -67,20 +70,24 @@ export default function MetersPage() {
   const fetchData = async () => {
     try {
       const token = localStorage.getItem('access_token')
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
       
-      const metersResponse = await fetch('http://localhost:8000/api/meters/', {
+      const metersResponse = await fetch(`${baseUrl}/meters/`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       
-      const dispensersResponse = await fetch('http://localhost:8000/api/dispensers/', {
+      const dispensersResponse = await fetch(`${baseUrl}/dispensers/`, {
         headers: { Authorization: `Bearer ${token}` }
       })
 
       if (metersResponse.ok) {
         const data = await metersResponse.json()
+        console.log('✅ Meters loaded:', data.length)
         setMeters(data)
       } else {
-        toast.error('Failed to load meters')
+        const errorText = await metersResponse.text()
+        console.error('❌ Meters API error:', metersResponse.status, errorText)
+        toast.error(`Failed to load meters: ${metersResponse.status}`)
       }
       
       if (dispensersResponse.ok) {
@@ -88,8 +95,13 @@ export default function MetersPage() {
       }
       
     } catch (error) {
-      console.error('Error fetching data:', error)
-      toast.error('Error connecting to server')
+      console.error('❌ Error fetching data:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      if (errorMessage.includes('fetch')) {
+        toast.error('Cannot connect to backend server. Please ensure the backend is running on http://localhost:8000')
+      } else {
+        toast.error(`Error connecting to server: ${errorMessage}`)
+      }
     } finally {
       setLoading(false)
     }
@@ -105,7 +117,8 @@ export default function MetersPage() {
     
     try {
       const token = localStorage.getItem('access_token')
-      const response = await fetch('http://localhost:8000/api/meters/', {
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      const response = await fetch(`${baseUrl}/meters/`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -117,12 +130,8 @@ export default function MetersPage() {
       if (response.ok) {
         toast.success('Meter created successfully!')
         setShowModal(false)
+        resetForm()
         fetchData()
-        setFormData({
-          meter_name: '',
-          dispenser_id: 0,
-          current_reading: 0
-        })
       } else {
         const error = await response.json()
         toast.error(error.detail || 'Failed to create meter')
@@ -133,6 +142,94 @@ export default function MetersPage() {
     }
   }
 
+  const handleEdit = (meter: Meter) => {
+    setEditingId(meter.id)
+    setFormData({
+      meter_name: meter.meter_name,
+      dispenser_id: meter.dispenser_id,
+      current_reading: meter.current_reading
+    })
+    setShowModal(true)
+  }
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingId) return
+    
+    if (formData.dispenser_id === 0) {
+      toast.error('Please select a dispenser')
+      return
+    }
+    
+    try {
+      const token = localStorage.getItem('access_token')
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      const response = await fetch(`${baseUrl}/meters/${editingId}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(formData)
+      })
+      
+      if (response.ok) {
+        toast.success('Meter updated successfully!')
+        setShowModal(false)
+        resetForm()
+        fetchData()
+      } else {
+        const error = await response.json()
+        toast.error(error.detail || 'Failed to update meter')
+      }
+    } catch (error) {
+      console.error('Error updating meter:', error)
+      toast.error('Error connecting to server')
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!deleteId) return
+    
+    try {
+      const token = localStorage.getItem('access_token')
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      const response = await fetch(`${baseUrl}/meters/${deleteId}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      })
+      
+      if (response.ok) {
+        toast.success('Meter deleted successfully!')
+        setShowDeleteConfirm(false)
+        setDeleteId(null)
+        fetchData()
+      } else {
+        const error = await response.json()
+        toast.error(error.detail || 'Failed to delete meter')
+      }
+    } catch (error) {
+      console.error('Error deleting meter:', error)
+      toast.error('Error connecting to server')
+    }
+  }
+
+  const resetForm = () => {
+    setFormData({
+      meter_name: '',
+      dispenser_id: 0,
+      current_reading: 0
+    })
+    setEditingId(null)
+  }
+
+  const handleCloseModal = () => {
+    setShowModal(false)
+    resetForm()
+  }
+
   const handleResetMeter = async (e: React.FormEvent) => {
     e.preventDefault()
     
@@ -140,7 +237,8 @@ export default function MetersPage() {
     
     try {
       const token = localStorage.getItem('access_token')
-      const response = await fetch(`http://localhost:8000/api/meters/${selectedMeter.id}/reset`, {
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      const response = await fetch(`${baseUrl}/meters/${selectedMeter.id}/reset`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -235,94 +333,176 @@ export default function MetersPage() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredMeters.map((meter) => (
-              <div key={meter.id} className="bg-white rounded-lg shadow hover:shadow-lg transition-shadow p-6">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center space-x-3">
-                    <div className="p-3 bg-indigo-100 rounded-lg">
-                      <Gauge className="h-6 w-6 text-indigo-600" />
+          (() => {
+            // Auto-sizing logic: cards scale based on count
+            const meterCount = filteredMeters.length
+            let gridCols = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+            let cardPadding = 'p-6'
+            let cardGap = 'gap-6'
+            let fontSize = {
+              title: 'text-lg',
+              subtitle: 'text-sm',
+              value: 'text-base',
+              label: 'text-xs',
+              icon: 'h-6 w-6',
+              reading: 'text-2xl'
+            }
+            
+            if (meterCount <= 3) {
+              gridCols = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+              cardPadding = 'p-8'
+              cardGap = 'gap-6'
+              fontSize = {
+                title: 'text-2xl',
+                subtitle: 'text-base',
+                value: 'text-xl',
+                label: 'text-sm',
+                icon: 'h-8 w-8',
+                reading: 'text-3xl'
+              }
+            } else if (meterCount <= 6) {
+              gridCols = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+              cardPadding = 'p-6'
+              cardGap = 'gap-6'
+              fontSize = {
+                title: 'text-xl',
+                subtitle: 'text-sm',
+                value: 'text-lg',
+                label: 'text-xs',
+                icon: 'h-6 w-6',
+                reading: 'text-2xl'
+              }
+            } else if (meterCount <= 9) {
+              gridCols = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+              cardPadding = 'p-5'
+              cardGap = 'gap-5'
+              fontSize = {
+                title: 'text-lg',
+                subtitle: 'text-sm',
+                value: 'text-base',
+                label: 'text-xs',
+                icon: 'h-5 w-5',
+                reading: 'text-xl'
+              }
+            } else {
+              gridCols = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+              cardPadding = 'p-4'
+              cardGap = 'gap-4'
+              fontSize = {
+                title: 'text-base',
+                subtitle: 'text-xs',
+                value: 'text-sm',
+                label: 'text-[10px]',
+                icon: 'h-4 w-4',
+                reading: 'text-lg'
+              }
+            }
+            
+            return (
+              <div className={`grid ${gridCols} ${cardGap} overflow-y-auto max-h-[calc(100vh-250px)] pr-2`}>
+                {filteredMeters.map((meter) => (
+                  <div key={meter.id} className={`bg-white rounded-xl border-2 border-gray-200 shadow hover:shadow-lg transition-shadow ${cardPadding}`}>
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="flex items-center space-x-3">
+                        <div className="p-3 bg-indigo-100 rounded-lg">
+                          <Gauge className={`${fontSize.icon} text-indigo-600`} />
+                        </div>
+                        <div>
+                          <h3 className={`font-bold ${fontSize.title} text-gray-900`}>{meter.meter_name}</h3>
+                          <p className={`${fontSize.subtitle} text-gray-500`}>{meter.meter_number}</p>
+                        </div>
+                      </div>
+                      <span className={`px-2 py-1 rounded-full ${fontSize.label} font-semibold ${
+                        meter.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                      }`}>
+                        {meter.is_active ? 'Active' : 'Inactive'}
+                      </span>
                     </div>
-                    <div>
-                      <h3 className="font-bold text-lg text-gray-900">{meter.meter_name}</h3>
-                      <p className="text-sm text-gray-500">{meter.meter_number}</p>
+                    
+                    <div className="space-y-3 mb-4">
+                      <div>
+                        <p className={`${fontSize.label} text-gray-500 mb-1`}>Dispenser</p>
+                        <p className={`${fontSize.subtitle} font-medium text-gray-900`}>{meter.dispenser_name || 'N/A'}</p>
+                      </div>
+                      
+                      <div>
+                        <p className={`${fontSize.label} text-gray-500 mb-1`}>Island / Station</p>
+                        <p className={`${fontSize.subtitle} text-gray-700`}>{meter.island_name} / {meter.station_name}</p>
+                      </div>
+                      
+                      <div className="bg-blue-50 p-3 rounded-lg">
+                        <p className={`${fontSize.label} text-gray-600 mb-1`}>Current Reading</p>
+                        <p className={`${fontSize.reading} font-bold text-blue-900`}>
+                          {Number(meter.current_reading || 0).toLocaleString()} L
+                        </p>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 pt-2 border-t">
+                        <div>
+                          <p className={`${fontSize.label} text-gray-500`}>Reset Count</p>
+                          <p className={`${fontSize.value} font-bold text-gray-700`}>{meter.reset_count || 0}</p>
+                        </div>
+                        <div>
+                          <p className={`${fontSize.label} text-gray-500`}>Nozzles</p>
+                          <p className={`${fontSize.value} font-bold text-blue-600`}>{meter.nozzle_count || 0}</p>
+                        </div>
+                      </div>
+                      
+                      {meter.last_reset_date && (
+                        <div className={fontSize.label + ' text-gray-500'}>
+                          Last reset: {new Date(meter.last_reset_date).toLocaleDateString()}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                    meter.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-                  }`}>
-                    {meter.is_active ? 'Active' : 'Inactive'}
-                  </span>
-                </div>
-                
-                <div className="space-y-3 mb-4">
-                  <div>
-                    <p className="text-xs text-gray-500 mb-1">Dispenser</p>
-                    <p className="text-sm font-medium text-gray-900">{meter.dispenser_name || 'N/A'}</p>
-                  </div>
-                  
-                  <div>
-                    <p className="text-xs text-gray-500 mb-1">Island / Station</p>
-                    <p className="text-sm text-gray-700">{meter.island_name} / {meter.station_name}</p>
-                  </div>
-                  
-                  <div className="bg-blue-50 p-3 rounded-lg">
-                    <p className="text-xs text-gray-600 mb-1">Current Reading</p>
-                    <p className="text-2xl font-bold text-blue-900">
-                      {Number(meter.current_reading || 0).toLocaleString()} L
-                    </p>
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t">
-                    <div>
-                      <p className="text-xs text-gray-500">Reset Count</p>
-                      <p className="text-lg font-bold text-gray-700">{meter.reset_count || 0}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Nozzles</p>
-                      <p className="text-lg font-bold text-blue-600">{meter.nozzle_count || 0}</p>
-                    </div>
-                  </div>
-                  
-                  {meter.last_reset_date && (
-                    <div className="text-xs text-gray-500">
-                      Last reset: {new Date(meter.last_reset_date).toLocaleDateString()}
-                    </div>
-                  )}
-                </div>
 
-                <div className="flex items-center justify-between pt-4 border-t space-x-2">
-                  <button
-                    onClick={() => {
-                      setSelectedMeter(meter)
-                      setShowResetModal(true)
-                    }}
-                    className="flex-1 flex items-center justify-center space-x-1 px-3 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 text-sm"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    <span>Reset</span>
-                  </button>
-                  <button
-                    onClick={() => router.push(`/nozzles?meter=${meter.id}`)}
-                    className="flex-1 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm"
-                  >
-                    Nozzles
-                  </button>
-                  <button className="p-2 text-blue-600 hover:bg-blue-50 rounded">
-                    <Edit className="h-4 w-4" />
-                  </button>
-                </div>
+                    <div className="flex items-center justify-between pt-4 border-t space-x-2">
+                      <button
+                        onClick={() => {
+                          setSelectedMeter(meter)
+                          setShowResetModal(true)
+                        }}
+                        className={`flex-1 flex items-center justify-center space-x-1 px-3 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 ${fontSize.label}`}
+                      >
+                        <RotateCcw className={`${fontSize.icon}`} />
+                        <span>Reset</span>
+                      </button>
+                      <button
+                        onClick={() => router.push(`/nozzles?meter=${meter.id}`)}
+                        className={`flex-1 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 ${fontSize.label}`}
+                      >
+                        Nozzles
+                      </button>
+                      <button 
+                        onClick={() => handleEdit(meter)}
+                        className="p-2 text-blue-600 hover:bg-blue-50 rounded"
+                        title="Edit Meter"
+                      >
+                        <Edit className={`${fontSize.icon}`} />
+                      </button>
+                      <button 
+                        onClick={() => {
+                          setDeleteId(meter.id)
+                          setShowDeleteConfirm(true)
+                        }}
+                        className="p-2 text-red-600 hover:bg-red-50 rounded"
+                        title="Delete Meter"
+                      >
+                        <Trash2 className={`${fontSize.icon}`} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            )
+          })()
         )}
 
-        {/* Create Modal */}
+        {/* Create/Edit Modal */}
         {showModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white rounded-lg p-8 max-w-2xl w-full">
-              <h2 className="text-2xl font-bold mb-6">Add New Meter</h2>
-              <form onSubmit={handleCreate}>
+              <h2 className="text-2xl font-bold mb-6">{editingId ? 'Edit Meter' : 'Add New Meter'}</h2>
+              <form onSubmit={editingId ? handleUpdate : handleCreate}>
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -375,7 +555,7 @@ export default function MetersPage() {
                 <div className="flex justify-end space-x-3 mt-6">
                   <button
                     type="button"
-                    onClick={() => setShowModal(false)}
+                    onClick={handleCloseModal}
                     className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
                   >
                     Cancel
@@ -384,10 +564,39 @@ export default function MetersPage() {
                     type="submit"
                     className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                   >
-                    Create Meter
+                    {editingId ? 'Update Meter' : 'Create Meter'}
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Confirmation Modal */}
+        {showDeleteConfirm && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-8 max-w-md w-full">
+              <h2 className="text-2xl font-bold mb-4 text-red-600">Delete Meter</h2>
+              <p className="text-gray-700 mb-6">
+                Are you sure you want to delete this meter? This action cannot be undone.
+              </p>
+              <div className="flex justify-end space-x-3">
+                <button
+                  onClick={() => {
+                    setShowDeleteConfirm(false)
+                    setDeleteId(null)
+                  }}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDelete}
+                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+                >
+                  Delete
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -451,6 +660,8 @@ export default function MetersPage() {
     </div>
   )
 }
+
+
 
 
 

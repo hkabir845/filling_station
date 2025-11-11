@@ -43,3 +43,14 @@ class MeterReading(BaseModel):
 
 
 
+
+
+
+
+
+
+
+
+
+
+

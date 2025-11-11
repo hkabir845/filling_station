@@ -23,46 +23,84 @@ def get_tanks(
     current_user: User = Depends(get_current_active_user)
 ):
     """Get all tanks with station and product names"""
+    # Handle case where user might not have company_id
+    company_id = current_user.company_id or 1
     tanks = db.query(Tank).filter(
-        Tank.company_id == current_user.company_id
+        Tank.company_id == company_id,
+        Tank.is_deleted == False
     ).offset(skip).limit(limit).all()
     
     # Enrich with station and product names
     result = []
     for tank in tanks:
+        station = db.query(Station).filter(
+            Station.id == tank.station_id,
+            Station.company_id == company_id,
+            Station.is_deleted == False
+        ).first()
+        product = db.query(Item).filter(
+            Item.id == tank.product_id,
+            Item.company_id == company_id,
+            Item.is_deleted == False
+        ).first()
+        
         tank_dict = {
             "id": tank.id,
             "tank_number": tank.tank_number,
             "tank_name": tank.tank_name,
             "station_id": tank.station_id,
+            "station_name": station.station_name if station else None,
             "product_id": tank.product_id,
-            "capacity": tank.capacity,
-            "current_stock": tank.current_stock,
-            "reorder_level": tank.min_level,
+            "product_name": product.name if product else None,
+            "capacity": float(tank.capacity) if tank.capacity is not None else 0.0,
+            "current_stock": float(tank.current_stock) if tank.current_stock is not None else 0.0,
+            "reorder_level": float(tank.min_level) if tank.min_level is not None else 0.0,
             "unit_of_measure": "Liters",
-            "is_active": bool(tank.is_active),
+            "is_active": bool(tank.is_active) if hasattr(tank, 'is_active') else True,
             "created_at": tank.created_at,
             "updated_at": tank.updated_at,
         }
-        
-        # Get station name
-        if tank.station:
-            tank_dict["station_name"] = tank.station.station_name
-        
-        # Get product name
-        if tank.product:
-            tank_dict["product_name"] = tank.product.name
-            
         result.append(tank_dict)
     
     return result
 
 @router.get("/{tank_id}", response_model=TankResponse)
-def get_tank(tank_id: int, db: Session = Depends(get_db)):
-    tank = db.query(Tank).filter(Tank.id == tank_id).first()
+def get_tank(
+    tank_id: int, 
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """Get a single tank by ID"""
+    company_id = current_user.company_id or 1
+    tank = db.query(Tank).filter(
+        Tank.id == tank_id,
+        Tank.company_id == company_id
+    ).first()
     if not tank:
         raise HTTPException(status_code=404, detail="Tank not found")
-    return tank
+    
+    # Enrich with station and product names
+    station = db.query(Station).filter(Station.id == tank.station_id).first()
+    product = db.query(Item).filter(Item.id == tank.product_id).first()
+    
+    result = {
+        "id": tank.id,
+        "tank_number": tank.tank_number,
+        "tank_name": tank.tank_name,
+        "station_id": tank.station_id,
+        "station_name": station.station_name if station else None,
+        "product_id": tank.product_id,
+        "product_name": product.name if product else None,
+        "capacity": float(tank.capacity) if tank.capacity is not None else 0.0,
+        "current_stock": float(tank.current_stock) if tank.current_stock is not None else 0.0,
+        "reorder_level": float(tank.min_level) if tank.min_level is not None else 0.0,
+        "unit_of_measure": "Liters",
+        "is_active": bool(tank.is_active) if hasattr(tank, 'is_active') else True,
+        "created_at": tank.created_at,
+        "updated_at": tank.updated_at,
+    }
+    
+    return result
 
 @router.post("/", response_model=TankResponse, dependencies=[Depends(check_permission([UserRole.ADMIN]))])
 def create_tank(

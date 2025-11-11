@@ -16,6 +16,11 @@ class ItemBase(BaseModel):
     unit_price: Decimal
     cost: Decimal
     unit: str = "each"
+    category: Optional[str] = None
+    pos_category: str = "general"
+    barcode: Optional[str] = None
+    is_taxable: bool = True
+    is_pos_available: bool = True
 
 
 class ItemCreate(ItemBase):
@@ -31,6 +36,12 @@ class ItemUpdate(BaseModel):
     unit_price: Optional[Decimal] = None
     cost: Optional[Decimal] = None
     quantity_on_hand: Optional[Decimal] = None
+    category: Optional[str] = None
+    pos_category: Optional[str] = None
+    barcode: Optional[str] = None
+    is_taxable: Optional[bool] = None
+    is_pos_available: Optional[bool] = None
+    item_type: Optional[ItemType] = None
 
 
 class ItemResponse(ItemBase):
@@ -41,6 +52,17 @@ class ItemResponse(ItemBase):
     
     class Config:
         from_attributes = True
+
+
+
+
+
+
+
+
+
+
+
 
 
 

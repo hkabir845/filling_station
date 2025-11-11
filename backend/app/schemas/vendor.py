@@ -4,6 +4,7 @@ Vendor Schemas
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 from decimal import Decimal
+from datetime import date
 
 
 class VendorBase(BaseModel):
@@ -18,8 +19,8 @@ class VendorBase(BaseModel):
 
 class VendorCreate(VendorBase):
     """Create vendor schema"""
-    company_id: int
     opening_balance: Optional[Decimal] = Decimal("0.00")
+    opening_balance_date: Optional[date] = None
 
 
 class VendorUpdate(BaseModel):
@@ -30,16 +31,24 @@ class VendorUpdate(BaseModel):
     display_name: Optional[str] = None
     email: Optional[EmailStr] = None
     phone: Optional[str] = None
+    is_active: Optional[bool] = None
+    opening_balance: Optional[Decimal] = None
+    opening_balance_date: Optional[date] = None
 
 
 class VendorResponse(VendorBase):
     """Vendor response schema"""
     id: int
     vendor_number: str
+    opening_balance: Decimal
+    opening_balance_date: Optional[date] = None
     current_balance: Decimal
+    is_active: bool
     
     class Config:
         from_attributes = True
+
+
 
 
 

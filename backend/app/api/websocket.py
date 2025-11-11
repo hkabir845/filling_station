@@ -84,26 +84,30 @@ async def websocket_endpoint(
         manager.disconnect(websocket, company_id)
 
 
-async def broadcast_stock_update(company_id: int, tank_id: int, new_stock: float):
+async def broadcast_stock_update(company_id: int, tank_id: int, new_stock: float, nozzle_ids: list = None):
     """
     Broadcast tank stock update to all connected clients of the company
+    Includes nozzle IDs that use this tank for easy frontend updates
     """
     message = json.dumps({
         "type": "stock_update",
         "tank_id": tank_id,
-        "new_stock": new_stock
+        "new_stock": new_stock,
+        "nozzle_ids": nozzle_ids or []
     })
     await manager.broadcast_to_company(message, company_id)
 
 
-async def broadcast_meter_reading(company_id: int, nozzle_id: int, meter_id: int, new_reading: float):
+async def broadcast_meter_reading(company_id: int, nozzle_id: int, meter_id: int, new_reading: float, nozzle_number: str = None, meter_number: str = None):
     """
     Broadcast meter reading update to all connected clients of the company
     """
     message = json.dumps({
         "type": "meter_reading",
         "nozzle_id": nozzle_id,
+        "nozzle_number": nozzle_number,
         "meter_id": meter_id,
+        "meter_number": meter_number,
         "new_reading": new_reading
     })
     await manager.broadcast_to_company(message, company_id)
@@ -118,6 +122,8 @@ async def broadcast_new_sale(company_id: int, sale_data: dict):
         "sale": sale_data
     })
     await manager.broadcast_to_company(message, company_id)
+
+
 
 
 

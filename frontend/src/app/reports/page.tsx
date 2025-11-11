@@ -125,11 +125,54 @@ export default function ReportsPage() {
   const [selectedReport, setSelectedReport] = useState<ReportType | null>(null)
   const [reportData, setReportData] = useState<any>(null)
   const [loading, setLoading] = useState(false)
+  const [userRole, setUserRole] = useState<string | null>(null)
   const [dateRange, setDateRange] = useState({
     startDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     endDate: new Date().toISOString().split('T')[0]
   })
   const [filterCategory, setFilterCategory] = useState<'all' | 'financial' | 'operational' | 'analytical'>('all')
+  
+  // Get user role from localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const userStr = localStorage.getItem('user')
+      if (userStr && userStr !== 'undefined' && userStr !== 'null') {
+        try {
+          const parsedUser = JSON.parse(userStr)
+          if (parsedUser && typeof parsedUser === 'object') {
+            setUserRole(parsedUser.role?.toLowerCase() || null)
+          }
+        } catch (error) {
+          console.error('Error parsing user data:', error)
+        }
+      }
+    }
+  }, [])
+  
+  // Filter reports based on user role and category
+  const getFilteredReports = () => {
+    let roleFilteredReports = reports
+    
+    // First filter by role
+    if (userRole === 'cashier') {
+      // Cashiers see only: Sales and Stock reports
+      roleFilteredReports = reports.filter(report => 
+        report.id === 'fuel-sales' ||
+        report.id === 'sales-by-nozzle' ||
+        report.id === 'shift-summary' ||
+        report.id === 'tank-inventory' ||
+        report.id === 'daily-summary'
+      )
+    }
+    
+    // Then filter by category
+    if (filterCategory === 'all') {
+      return roleFilteredReports
+    }
+    return roleFilteredReports.filter(r => r.category === filterCategory)
+  }
+  
+  const filteredReports = getFilteredReports()
 
   const fetchReport = async (reportId: ReportType) => {
     setLoading(true)
@@ -176,9 +219,6 @@ export default function ReportsPage() {
     URL.revokeObjectURL(url)
   }
 
-  const filteredReports = filterCategory === 'all' 
-    ? reports 
-    : reports.filter(r => r.category === filterCategory)
 
   return (
     <div className="flex h-screen bg-gray-100">
@@ -208,49 +248,51 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          {/* Category Filters */}
-          <div className="flex items-center space-x-2 bg-gray-100 p-2 rounded-lg w-fit">
-            <button
-              onClick={() => setFilterCategory('all')}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                filterCategory === 'all' 
-                  ? 'bg-white text-blue-600 shadow-sm' 
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              All Reports
-            </button>
-            <button
-              onClick={() => setFilterCategory('financial')}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                filterCategory === 'financial' 
-                  ? 'bg-white text-blue-600 shadow-sm' 
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Financial
-            </button>
-            <button
-              onClick={() => setFilterCategory('operational')}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                filterCategory === 'operational' 
-                  ? 'bg-white text-blue-600 shadow-sm' 
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Operational
-            </button>
-            <button
-              onClick={() => setFilterCategory('analytical')}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                filterCategory === 'analytical' 
-                  ? 'bg-white text-blue-600 shadow-sm' 
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              Analytical
-            </button>
-          </div>
+          {/* Category Filters - Hide for cashiers */}
+          {userRole !== 'cashier' && (
+            <div className="flex items-center space-x-2 bg-gray-100 p-2 rounded-lg w-fit">
+              <button
+                onClick={() => setFilterCategory('all')}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  filterCategory === 'all' 
+                    ? 'bg-white text-blue-600 shadow-sm' 
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                All Reports
+              </button>
+              <button
+                onClick={() => setFilterCategory('financial')}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  filterCategory === 'financial' 
+                    ? 'bg-white text-blue-600 shadow-sm' 
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Financial
+              </button>
+              <button
+                onClick={() => setFilterCategory('operational')}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  filterCategory === 'operational' 
+                    ? 'bg-white text-blue-600 shadow-sm' 
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Operational
+              </button>
+              <button
+                onClick={() => setFilterCategory('analytical')}
+                className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  filterCategory === 'analytical' 
+                    ? 'bg-white text-blue-600 shadow-sm' 
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Analytical
+              </button>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Report Cards */}

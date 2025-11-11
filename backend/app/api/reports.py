@@ -203,7 +203,7 @@ async def get_income_statement(
     }
 
 
-@router.get("/fuel-sales", dependencies=[Depends(check_permission([UserRole.ADMIN, UserRole.ACCOUNTANT]))])
+@router.get("/fuel-sales", dependencies=[Depends(check_permission([UserRole.ADMIN, UserRole.ACCOUNTANT, UserRole.CASHIER]))])
 async def get_fuel_sales_report(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
@@ -337,7 +337,7 @@ async def get_vendor_balances(
     return balances
 
 
-@router.get("/shift-summary", dependencies=[Depends(check_permission([UserRole.ADMIN, UserRole.ACCOUNTANT]))])
+@router.get("/shift-summary", dependencies=[Depends(check_permission([UserRole.ADMIN, UserRole.ACCOUNTANT, UserRole.CASHIER]))])
 async def get_shift_summary_report(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
@@ -630,7 +630,7 @@ async def get_meter_readings_report(
     }
 
 
-@router.get("/sales-by-nozzle", dependencies=[Depends(check_permission([UserRole.ADMIN, UserRole.ACCOUNTANT]))])
+@router.get("/sales-by-nozzle", dependencies=[Depends(check_permission([UserRole.ADMIN, UserRole.ACCOUNTANT, UserRole.CASHIER]))])
 async def get_sales_by_nozzle_report(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
@@ -712,7 +712,7 @@ async def get_sales_by_nozzle_report(
     }
 
 
-@router.get("/daily-summary", dependencies=[Depends(check_permission([UserRole.ADMIN, UserRole.ACCOUNTANT]))])
+@router.get("/daily-summary", dependencies=[Depends(check_permission([UserRole.ADMIN, UserRole.ACCOUNTANT, UserRole.CASHIER]))])
 async def get_daily_summary_report(
     report_date: Optional[date] = None,
     current_user: User = Depends(get_current_active_user),

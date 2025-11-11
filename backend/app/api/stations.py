@@ -13,16 +13,39 @@ from app.utils.auto_numbering import generate_station_number
 
 router = APIRouter()
 
-@router.get("/", response_model=List[StationResponse])
+@router.get("/")
 def get_stations(
     skip: int = 0, 
     limit: int = 100, 
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
-    """Get all stations"""
-    stations = db.query(Station).filter(Station.company_id == current_user.company_id).offset(skip).limit(limit).all()
-    return stations
+    """Get all stations for the company"""
+    # Handle case where user might not have company_id
+    company_id = current_user.company_id or 1
+    stations = db.query(Station).filter(
+        Station.company_id == company_id,
+        Station.is_deleted == False
+    ).offset(skip).limit(limit).all()
+    
+    # Return with station_code for frontend compatibility
+    result = []
+    for station in stations:
+        station_data = {
+            "id": station.id,
+            "station_code": station.station_number,  # Frontend expects station_code
+            "station_number": station.station_number,
+            "station_name": station.station_name,
+            "address_line1": station.address_line1 or "",
+            "city": station.city or "",
+            "state": station.state or "",
+            "postal_code": station.postal_code or "",
+            "phone": station.phone or "",
+            "is_active": station.is_active if hasattr(station, 'is_active') else True
+        }
+        result.append(station_data)
+    
+    return result
 
 @router.get("/{station_id}", response_model=StationResponse)
 def get_station(
@@ -31,9 +54,12 @@ def get_station(
     current_user: User = Depends(get_current_active_user)
 ):
     """Get station by ID"""
+    # Handle case where user might not have company_id
+    company_id = current_user.company_id or 1
     station = db.query(Station).filter(
         Station.id == station_id,
-        Station.company_id == current_user.company_id
+        Station.company_id == company_id,
+        Station.is_deleted == False
     ).first()
     if not station:
         raise HTTPException(status_code=404, detail="Station not found")
@@ -68,9 +94,19 @@ def create_station(
         raise HTTPException(status_code=400, detail=f"Failed to create station: {str(e)}")
 
 @router.put("/{station_id}", response_model=StationResponse, dependencies=[Depends(check_permission([UserRole.ADMIN]))])
-def update_station(station_id: int, station: StationUpdate, db: Session = Depends(get_db)):
+def update_station(
+    station_id: int, 
+    station: StationUpdate, 
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
     """Update station (Admin only)"""
-    db_station = db.query(Station).filter(Station.id == station_id).first()
+    company_id = current_user.company_id or 1
+    db_station = db.query(Station).filter(
+        Station.id == station_id,
+        Station.company_id == company_id,
+        Station.is_deleted == False
+    ).first()
     if not db_station:
         raise HTTPException(status_code=404, detail="Station not found")
     
@@ -82,13 +118,23 @@ def update_station(station_id: int, station: StationUpdate, db: Session = Depend
     return db_station
 
 @router.delete("/{station_id}", dependencies=[Depends(check_permission([UserRole.ADMIN]))])
-def delete_station(station_id: int, db: Session = Depends(get_db)):
-    """Delete station (Admin only)"""
-    db_station = db.query(Station).filter(Station.id == station_id).first()
+def delete_station(
+    station_id: int, 
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user)
+):
+    """Delete station (Admin only) - Soft delete"""
+    company_id = current_user.company_id or 1
+    db_station = db.query(Station).filter(
+        Station.id == station_id,
+        Station.company_id == company_id,
+        Station.is_deleted == False
+    ).first()
     if not db_station:
         raise HTTPException(status_code=404, detail="Station not found")
     
-    db.delete(db_station)
+    # Soft delete
+    db_station.is_deleted = True
     db.commit()
     return {"message": "Station deleted"}
 

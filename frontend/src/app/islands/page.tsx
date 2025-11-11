@@ -31,6 +31,9 @@ export default function IslandsPage() {
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [showModal, setShowModal] = useState(false)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleteId, setDeleteId] = useState<number | null>(null)
   const [selectedStation, setSelectedStation] = useState<string>('')
   const [formData, setFormData] = useState({
     island_name: '',
@@ -50,20 +53,24 @@ export default function IslandsPage() {
   const fetchData = async () => {
     try {
       const token = localStorage.getItem('access_token')
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
       
-      const islandsResponse = await fetch('http://localhost:8000/api/islands/', {
+      const islandsResponse = await fetch(`${baseUrl}/islands/`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       
-      const stationsResponse = await fetch('http://localhost:8000/api/stations/', {
+      const stationsResponse = await fetch(`${baseUrl}/stations/`, {
         headers: { Authorization: `Bearer ${token}` }
       })
 
       if (islandsResponse.ok) {
         const data = await islandsResponse.json()
+        console.log('✅ Islands loaded:', data.length)
         setIslands(data)
       } else {
-        toast.error('Failed to load islands')
+        const errorText = await islandsResponse.text()
+        console.error('❌ Islands API error:', islandsResponse.status, errorText)
+        toast.error(`Failed to load islands: ${islandsResponse.status}`)
       }
       
       if (stationsResponse.ok) {
@@ -71,8 +78,13 @@ export default function IslandsPage() {
       }
       
     } catch (error) {
-      console.error('Error fetching data:', error)
-      toast.error('Error connecting to server')
+      console.error('❌ Error fetching data:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      if (errorMessage.includes('fetch')) {
+        toast.error('Cannot connect to backend server. Please ensure the backend is running on http://localhost:8000')
+      } else {
+        toast.error(`Error connecting to server: ${errorMessage}`)
+      }
     } finally {
       setLoading(false)
     }
@@ -88,7 +100,8 @@ export default function IslandsPage() {
     
     try {
       const token = localStorage.getItem('access_token')
-      const response = await fetch('http://localhost:8000/api/islands/', {
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      const response = await fetch(`${baseUrl}/islands/`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -100,12 +113,8 @@ export default function IslandsPage() {
       if (response.ok) {
         toast.success('Island created successfully!')
         setShowModal(false)
+        resetForm()
         fetchData()
-        setFormData({
-          island_name: '',
-          station_id: 0,
-          location_description: ''
-        })
       } else {
         const error = await response.json()
         toast.error(error.detail || 'Failed to create island')
@@ -114,6 +123,94 @@ export default function IslandsPage() {
       console.error('Error creating island:', error)
       toast.error('Error connecting to server')
     }
+  }
+
+  const handleEdit = (island: Island) => {
+    setEditingId(island.id)
+    setFormData({
+      island_name: island.island_name,
+      station_id: island.station_id,
+      location_description: island.location_description || ''
+    })
+    setShowModal(true)
+  }
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingId) return
+    
+    if (formData.station_id === 0) {
+      toast.error('Please select a station')
+      return
+    }
+    
+    try {
+      const token = localStorage.getItem('access_token')
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      const response = await fetch(`${baseUrl}/islands/${editingId}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(formData)
+      })
+      
+      if (response.ok) {
+        toast.success('Island updated successfully!')
+        setShowModal(false)
+        resetForm()
+        fetchData()
+      } else {
+        const error = await response.json()
+        toast.error(error.detail || 'Failed to update island')
+      }
+    } catch (error) {
+      console.error('Error updating island:', error)
+      toast.error('Error connecting to server')
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!deleteId) return
+    
+    try {
+      const token = localStorage.getItem('access_token')
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      const response = await fetch(`${baseUrl}/islands/${deleteId}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      })
+      
+      if (response.ok) {
+        toast.success('Island deleted successfully!')
+        setShowDeleteConfirm(false)
+        setDeleteId(null)
+        fetchData()
+      } else {
+        const error = await response.json()
+        toast.error(error.detail || 'Failed to delete island')
+      }
+    } catch (error) {
+      console.error('Error deleting island:', error)
+      toast.error('Error connecting to server')
+    }
+  }
+
+  const resetForm = () => {
+    setFormData({
+      island_name: '',
+      station_id: 0,
+      location_description: ''
+    })
+    setEditingId(null)
+  }
+
+  const handleCloseModal = () => {
+    setShowModal(false)
+    resetForm()
   }
 
   const filteredIslands = islands.filter(island => {
@@ -235,10 +332,21 @@ export default function IslandsPage() {
                     View Dispensers →
                   </button>
                   <div className="flex items-center space-x-2">
-                    <button className="p-2 text-blue-600 hover:bg-blue-50 rounded">
+                    <button 
+                      onClick={() => handleEdit(island)}
+                      className="p-2 text-blue-600 hover:bg-blue-50 rounded"
+                      title="Edit Island"
+                    >
                       <Edit className="h-4 w-4" />
                     </button>
-                    <button className="p-2 text-red-600 hover:bg-red-50 rounded">
+                    <button 
+                      onClick={() => {
+                        setDeleteId(island.id)
+                        setShowDeleteConfirm(true)
+                      }}
+                      className="p-2 text-red-600 hover:bg-red-50 rounded"
+                      title="Delete Island"
+                    >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -248,12 +356,12 @@ export default function IslandsPage() {
           </div>
         )}
 
-        {/* Create Modal */}
+        {/* Create/Edit Modal */}
         {showModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white rounded-lg p-8 max-w-2xl w-full">
-              <h2 className="text-2xl font-bold mb-6">Add New Island</h2>
-              <form onSubmit={handleCreate}>
+              <h2 className="text-2xl font-bold mb-6">{editingId ? 'Edit Island' : 'Add New Island'}</h2>
+              <form onSubmit={editingId ? handleUpdate : handleCreate}>
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -305,7 +413,7 @@ export default function IslandsPage() {
                 <div className="flex justify-end space-x-3 mt-6">
                   <button
                     type="button"
-                    onClick={() => setShowModal(false)}
+                    onClick={handleCloseModal}
                     className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
                   >
                     Cancel
@@ -314,10 +422,39 @@ export default function IslandsPage() {
                     type="submit"
                     className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
                   >
-                    Create Island
+                    {editingId ? 'Update Island' : 'Create Island'}
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Confirmation Modal */}
+        {showDeleteConfirm && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-8 max-w-md w-full">
+              <h2 className="text-2xl font-bold mb-4 text-red-600">Delete Island</h2>
+              <p className="text-gray-700 mb-6">
+                Are you sure you want to delete this island? This action cannot be undone.
+              </p>
+              <div className="flex justify-end space-x-3">
+                <button
+                  onClick={() => {
+                    setShowDeleteConfirm(false)
+                    setDeleteId(null)
+                  }}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDelete}
+                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+                >
+                  Delete
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -325,6 +462,8 @@ export default function IslandsPage() {
     </div>
   )
 }
+
+
 
 
 

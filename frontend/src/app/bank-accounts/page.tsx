@@ -11,7 +11,7 @@ interface BankAccount {
   account_number: string
   bank_name: string
   account_type: string
-  current_balance: number
+  current_balance: number | string  // Can be number or string from backend
   currency: string
   is_active: boolean
 }
@@ -33,7 +33,7 @@ export default function BankAccountsPage() {
   const fetchAccounts = async () => {
     try {
       const token = localStorage.getItem('access_token')
-      const response = await fetch('http://localhost:8000/api/bank-accounts', {
+      const response = await fetch('http://localhost:8000/api/bank-accounts/', {
         headers: { Authorization: `Bearer ${token}` }
       })
       if (response.ok) {
@@ -112,7 +112,7 @@ export default function BankAccountsPage() {
                     <span className="font-medium">Type:</span> {account.account_type}
                   </p>
                   <p className="text-lg font-bold text-gray-900 mt-3">
-                    {account.currency} {account.current_balance.toFixed(2)}
+                    {account.currency} {Number(account.current_balance || 0).toFixed(2)}
                   </p>
                 </div>
                 <div className="flex items-center justify-end space-x-2 pt-4 border-t">

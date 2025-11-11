@@ -25,6 +25,7 @@ class ChartOfAccountCreate(ChartOfAccountBase):
 
 class ChartOfAccountUpdate(BaseModel):
     """Schema for updating account"""
+    account_code: Optional[str] = None
     account_name: Optional[str] = None
     account_type: Optional[AccountType] = None
     account_sub_type: Optional[AccountSubType] = None
@@ -43,6 +44,8 @@ class ChartOfAccountResponse(ChartOfAccountBase):
 
     class Config:
         from_attributes = True
+
+
 
 
 

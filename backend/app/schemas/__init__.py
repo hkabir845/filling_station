@@ -17,7 +17,17 @@ from app.schemas.bank_account import BankAccountCreate, BankAccountUpdate, BankA
 from app.schemas.employee import EmployeeCreate, EmployeeUpdate, EmployeeResponse
 from app.schemas.payroll import PayrollCreate, PayrollUpdate, PayrollResponse
 from app.schemas.journal_entry import JournalEntryCreate, JournalEntryUpdate, JournalEntryResponse, JournalLineCreate, JournalLineResponse
-from app.schemas.payment import PaymentCreate, PaymentUpdate, PaymentResponse
+from app.schemas.payment import (
+    CustomerPaymentCreate, CustomerPaymentResponse,
+    VendorPaymentCreate, VendorPaymentResponse,
+    DepositCreate, DepositResponse,
+    OutstandingInvoice, OutstandingBill,
+    UndepositedFundsSummary,
+    PaymentAllocationResponse
+)
+from app.schemas.pos import (
+    POSLineItem, POSFuelDetails, POSSaleCreate, POSSaleResponse, POSSaleSummary
+)
 from app.schemas.bill import BillCreate, BillUpdate, BillResponse, BillLineCreate, BillLineResponse
 from app.schemas.tax import TaxCreate, TaxUpdate, TaxResponse
 from app.schemas.company import CompanyCreate, CompanyUpdate, CompanyResponse
@@ -27,6 +37,13 @@ from app.schemas.shift import (
     ShiftSessionCreate, ShiftSessionUpdate, ShiftSessionResponse, ShiftSessionClose, ShiftReport
 )
 from app.schemas.tank_dip import TankDipCreate, TankDipUpdate, TankDipResponse, TankDipWithDetails
+from app.schemas.subscription import (
+    SubscriptionPlanCreate, SubscriptionPlanUpdate, SubscriptionPlanResponse,
+    SubscriptionCreate, SubscriptionUpdate, SubscriptionResponse, SubscriptionWithUsageResponse,
+    SubscriptionPaymentCreate, SubscriptionPaymentResponse,
+    UsageTrackingCreate, UsageTrackingResponse,
+    PlanWithSubscriptionCountResponse
+)
 
 __all__ = [
     # User
@@ -44,7 +61,17 @@ __all__ = [
     "BillCreate", "BillUpdate", "BillResponse", "BillLineCreate", "BillLineResponse",
     
     # Payment
-    "PaymentCreate", "PaymentUpdate", "PaymentResponse",
+    "CustomerPaymentCreate", "CustomerPaymentResponse",
+    "VendorPaymentCreate", "VendorPaymentResponse",
+    "DepositCreate", "DepositResponse",
+    "OutstandingInvoice", "OutstandingBill",
+    "UndepositedFundsSummary",
+    "PaymentAllocationResponse",
+    "POSLineItem",
+    "POSFuelDetails",
+    "POSSaleCreate",
+    "POSSaleResponse",
+    "POSSaleSummary",
     
     # Accounting
     "ChartOfAccountCreate", "ChartOfAccountUpdate", "ChartOfAccountResponse",
@@ -74,4 +101,11 @@ __all__ = [
     
     # Company
     "CompanyCreate", "CompanyUpdate", "CompanyResponse",
+    
+    # Subscription & Billing
+    "SubscriptionPlanCreate", "SubscriptionPlanUpdate", "SubscriptionPlanResponse",
+    "SubscriptionCreate", "SubscriptionUpdate", "SubscriptionResponse", "SubscriptionWithUsageResponse",
+    "SubscriptionPaymentCreate", "SubscriptionPaymentResponse",
+    "UsageTrackingCreate", "UsageTrackingResponse",
+    "PlanWithSubscriptionCountResponse",
 ]

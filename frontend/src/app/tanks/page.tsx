@@ -75,25 +75,30 @@ export default function TanksPage() {
       const token = localStorage.getItem('access_token')
       
       // Fetch tanks
-      const tanksResponse = await fetch('http://localhost:8000/api/tanks/', {
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
+      
+      const tanksResponse = await fetch(`${baseUrl}/tanks`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       
       // Fetch stations
-      const stationsResponse = await fetch('http://localhost:8000/api/stations/', {
+      const stationsResponse = await fetch(`${baseUrl}/stations/`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       
       // Fetch products (fuel items)
-      const productsResponse = await fetch('http://localhost:8000/api/items/', {
+      const productsResponse = await fetch(`${baseUrl}/items/`, {
         headers: { Authorization: `Bearer ${token}` }
       })
 
       if (tanksResponse.ok) {
         const tanksData = await tanksResponse.json()
+        console.log('✅ Tanks loaded:', tanksData.length)
         setTanks(tanksData)
       } else {
-        toast.error('Failed to load tanks')
+        const errorText = await tanksResponse.text()
+        console.error('❌ Tanks API error:', tanksResponse.status, errorText)
+        toast.error(`Failed to load tanks: ${tanksResponse.status}`)
       }
       
       if (stationsResponse.ok) {
@@ -107,8 +112,13 @@ export default function TanksPage() {
       }
       
     } catch (error) {
-      console.error('Error fetching data:', error)
-      toast.error('Error connecting to server')
+      console.error('❌ Error fetching data:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+      if (errorMessage.includes('fetch')) {
+        toast.error('Cannot connect to backend server. Please ensure the backend is running on http://localhost:8000')
+      } else {
+        toast.error(`Error connecting to server: ${errorMessage}`)
+      }
     } finally {
       setLoading(false)
     }
@@ -124,9 +134,10 @@ export default function TanksPage() {
     
     try {
       const token = localStorage.getItem('access_token')
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api'
       const url = editingId 
-        ? `http://localhost:8000/api/tanks/${editingId}` 
-        : 'http://localhost:8000/api/tanks/'
+        ? `${baseUrl}/tanks/${editingId}` 
+        : `${baseUrl}/tanks/`
       
       const response = await fetch(url, {
         method: editingId ? 'PUT' : 'POST',
@@ -298,24 +309,90 @@ export default function TanksPage() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredTanks.map((tank) => {
-              const fillPercentage = getFillPercentage(tank.current_stock, tank.capacity)
-              const lowStock = isLowStock(tank.current_stock, tank.reorder_level)
-              
-              return (
-                <div key={tank.id} className="bg-white rounded-lg shadow hover:shadow-lg transition-shadow p-6">
+          (() => {
+            // Auto-sizing logic: cards scale based on count
+            const tankCount = filteredTanks.length
+            let gridCols = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+            let cardPadding = 'p-6'
+            let cardGap = 'gap-6'
+            let fontSize = {
+              title: 'text-lg',
+              subtitle: 'text-sm',
+              value: 'text-base',
+              label: 'text-xs',
+              icon: 'h-6 w-6',
+              progressBar: 'h-2.5'
+            }
+            
+            if (tankCount <= 3) {
+              gridCols = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+              cardPadding = 'p-8'
+              cardGap = 'gap-6'
+              fontSize = {
+                title: 'text-2xl',
+                subtitle: 'text-base',
+                value: 'text-xl',
+                label: 'text-sm',
+                icon: 'h-8 w-8',
+                progressBar: 'h-4'
+              }
+            } else if (tankCount <= 6) {
+              gridCols = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+              cardPadding = 'p-6'
+              cardGap = 'gap-6'
+              fontSize = {
+                title: 'text-xl',
+                subtitle: 'text-sm',
+                value: 'text-lg',
+                label: 'text-xs',
+                icon: 'h-6 w-6',
+                progressBar: 'h-3'
+              }
+            } else if (tankCount <= 9) {
+              gridCols = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+              cardPadding = 'p-5'
+              cardGap = 'gap-5'
+              fontSize = {
+                title: 'text-lg',
+                subtitle: 'text-sm',
+                value: 'text-base',
+                label: 'text-xs',
+                icon: 'h-5 w-5',
+                progressBar: 'h-2.5'
+              }
+            } else {
+              gridCols = 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+              cardPadding = 'p-4'
+              cardGap = 'gap-4'
+              fontSize = {
+                title: 'text-base',
+                subtitle: 'text-xs',
+                value: 'text-sm',
+                label: 'text-[10px]',
+                icon: 'h-4 w-4',
+                progressBar: 'h-2'
+              }
+            }
+            
+            return (
+              <div className={`grid ${gridCols} ${cardGap} overflow-y-auto max-h-[calc(100vh-250px)] pr-2`}>
+                {filteredTanks.map((tank) => {
+                  const fillPercentage = getFillPercentage(tank.current_stock, tank.capacity)
+                  const lowStock = isLowStock(tank.current_stock, tank.reorder_level)
+                  
+                  return (
+                    <div key={tank.id} className={`bg-white rounded-xl border-2 border-gray-200 shadow hover:shadow-lg transition-shadow ${cardPadding}`}>
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center space-x-3">
                       <div className={`p-3 rounded-lg ${lowStock ? 'bg-red-100' : 'bg-blue-100'}`}>
-                        <Droplet className={`h-6 w-6 ${lowStock ? 'text-red-600' : 'text-blue-600'}`} />
+                        <Droplet className={`${fontSize.icon} ${lowStock ? 'text-red-600' : 'text-blue-600'}`} />
                       </div>
                       <div>
-                        <h3 className="font-bold text-lg text-gray-900">{tank.tank_name}</h3>
-                        <p className="text-sm text-gray-500">{tank.tank_number}</p>
+                        <h3 className={`font-bold ${fontSize.title} text-gray-900`}>{tank.tank_name}</h3>
+                        <p className={`${fontSize.subtitle} text-gray-500`}>{tank.tank_number}</p>
                       </div>
                     </div>
-                    <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
+                    <span className={`px-2 py-1 rounded-full ${fontSize.label} font-semibold ${
                       tank.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                     }`}>
                       {tank.is_active ? 'Active' : 'Inactive'}
@@ -323,46 +400,46 @@ export default function TanksPage() {
                   </div>
                   
                   {lowStock && (
-                    <div className="mb-4 p-2 bg-red-50 border border-red-200 rounded flex items-center space-x-2">
-                      <AlertTriangle className="h-4 w-4 text-red-600" />
-                      <span className="text-xs text-red-800 font-medium">Low Stock Alert!</span>
+                    <div className={`mb-4 p-2 bg-red-50 border border-red-200 rounded flex items-center space-x-2`}>
+                      <AlertTriangle className={`${fontSize.icon} text-red-600`} />
+                      <span className={`${fontSize.label} text-red-800 font-medium`}>Low Stock Alert!</span>
                     </div>
                   )}
                   
                   <div className="space-y-3 mb-4">
                     <div>
-                      <p className="text-xs text-gray-500 mb-1">Product</p>
-                      <p className="text-sm font-medium text-gray-900">{tank.product_name || 'N/A'}</p>
+                      <p className={`${fontSize.label} text-gray-500 mb-1`}>Product</p>
+                      <p className={`${fontSize.subtitle} font-medium text-gray-900`}>{tank.product_name || 'N/A'}</p>
                     </div>
                     
                     <div>
-                      <p className="text-xs text-gray-500 mb-1">Station</p>
-                      <p className="text-sm text-gray-700">{tank.station_name || 'N/A'}</p>
+                      <p className={`${fontSize.label} text-gray-500 mb-1`}>Station</p>
+                      <p className={`${fontSize.subtitle} text-gray-700`}>{tank.station_name || 'N/A'}</p>
                     </div>
                     
                     <div>
                       <div className="flex justify-between items-center mb-2">
-                        <span className="text-xs text-gray-500">Current Stock</span>
-                        <span className="text-sm font-bold text-gray-900">
+                        <span className={`${fontSize.label} text-gray-500`}>Current Stock</span>
+                        <span className={`${fontSize.value} font-bold text-gray-900`}>
                           {Number(tank.current_stock || 0).toFixed(2)} L
                         </span>
                       </div>
                       
                       {/* Progress Bar */}
-                      <div className="w-full bg-gray-200 rounded-full h-2.5 mb-1">
+                      <div className={`w-full bg-gray-200 rounded-full ${fontSize.progressBar} mb-1`}>
                         <div
-                          className={`h-2.5 rounded-full transition-all ${getFillColor(fillPercentage)}`}
+                          className={`${fontSize.progressBar} rounded-full transition-all ${getFillColor(fillPercentage)}`}
                           style={{ width: `${Math.min(fillPercentage, 100)}%` }}
                         ></div>
                       </div>
                       
-                      <div className="flex justify-between text-xs text-gray-500">
+                      <div className={`flex justify-between ${fontSize.label} text-gray-500`}>
                         <span>{fillPercentage.toFixed(1)}% Full</span>
                         <span>Capacity: {Number(tank.capacity || 0).toLocaleString()} L</span>
                       </div>
                     </div>
                     
-                    <div className="flex justify-between text-xs pt-2 border-t">
+                    <div className={`flex justify-between ${fontSize.label} pt-2 border-t`}>
                       <span className="text-gray-500">Reorder Level:</span>
                       <span className="font-medium text-gray-700">
                         {Number(tank.reorder_level || 0).toLocaleString()} L
@@ -373,7 +450,7 @@ export default function TanksPage() {
                   <div className="flex items-center justify-between pt-4 border-t">
                     <button
                       onClick={() => router.push(`/tank-dips?tank=${tank.id}`)}
-                      className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+                      className={`${fontSize.label} text-blue-600 hover:text-blue-800 font-medium`}
                     >
                       Record Dip →
                     </button>
@@ -383,14 +460,14 @@ export default function TanksPage() {
                         className="p-2 text-blue-600 hover:bg-blue-50 rounded"
                         title="Edit Tank"
                       >
-                        <Edit className="h-4 w-4" />
+                        <Edit className={`${fontSize.icon}`} />
                       </button>
                       <button 
                         onClick={() => handleDelete(tank.id)}
                         className="p-2 text-red-600 hover:bg-red-50 rounded"
                         title="Delete Tank"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className={`${fontSize.icon}`} />
                       </button>
                     </div>
                   </div>
@@ -398,6 +475,8 @@ export default function TanksPage() {
               )
             })}
           </div>
+          )
+          })()
         )}
 
         {/* Create/Edit Modal */}

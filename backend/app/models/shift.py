@@ -69,4 +69,5 @@ class ShiftSession(BaseModel):
     station = relationship("Station", back_populates="shift_sessions")
     sales = relationship("NozzleSale", back_populates="shift_session")
     tank_dips = relationship("TankDip", back_populates="shift_session")
+    invoices = relationship("Invoice", back_populates="shift_session")
 

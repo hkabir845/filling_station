@@ -51,7 +51,12 @@ export default function DashboardPage() {
 
       if (response.ok) {
         const data = await response.json()
-        setStats(data)
+        setStats({
+          totalSales: data.today_sales || 0,
+          totalCustomers: data.total_customers || 0,
+          totalInvoices: data.total_invoices || 0,
+          totalRevenue: data.today_sales || 0
+        })
       }
     } catch (error) {
       console.error('Error fetching dashboard stats:', error)

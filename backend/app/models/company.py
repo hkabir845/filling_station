@@ -1,8 +1,9 @@
 """
 Company/Organization Model (Multi-tenant support)
 """
-from sqlalchemy import Column, String, Text
+from sqlalchemy import Column, String, Text, DateTime
 from sqlalchemy.orm import relationship
+from datetime import datetime
 
 from app.models.base import BaseModel
 
@@ -19,6 +20,14 @@ class Company(BaseModel):
     email = Column(String(100), nullable=True)
     phone = Column(String(20), nullable=True)
     website = Column(String(100), nullable=True)
+    
+    # Multi-tenant subdomain (for subdomain-based routing)
+    subdomain = Column(String(100), unique=True, nullable=True, index=True)
+    
+    # Custom domain (for domain-based SaaS)
+    custom_domain = Column(String(255), unique=True, nullable=True, index=True)
+    domain_status = Column(String(20), default="pending", nullable=False)  # pending, verified, active, failed
+    domain_verified_at = Column(DateTime, nullable=True)
     
     # Address
     address_line1 = Column(String(200), nullable=True)
@@ -49,6 +58,7 @@ class Company(BaseModel):
     invoices = relationship("Invoice", back_populates="company")
     bills = relationship("Bill", back_populates="company")
     bank_accounts = relationship("BankAccount", back_populates="company")
+    subscription = relationship("Subscription", back_populates="company", uselist=False)
     
     def __repr__(self):
         return f"<Company(name={self.name})>"
